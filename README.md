@@ -1,4 +1,4 @@
-# SkylandX C01 / D03 LiDAR ROS 2 Driver
+# SkylandX LiDAR ROS 2 Driver
 
 [**English**](README.md) | [简体中文](README.zh-CN.md)
 

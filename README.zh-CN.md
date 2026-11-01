@@ -1,4 +1,4 @@
-# SkylandX C01 / D03 雷达 ROS2 驱动
+# SkylandX 雷达 ROS2 驱动
 
 [English](README.md) | [**简体中文**](README.zh-CN.md)
 
