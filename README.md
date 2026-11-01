@@ -1,8 +1,8 @@
-# SkylandX C01 ROS2 Driver
+# SkylandX C01 / D03 LiDAR ROS 2 Driver
 
 [**English**](README.md) | [简体中文](README.zh-CN.md)
 
-SkylandX C01 ROS2 Driver is a lightweight ROS 2 driver package for the SkylandX C01 solid-state LiDAR. The UDP protocol is implemented directly, so no vendor SDK is required, and point clouds / IMU data are published as standard ROS 2 messages.
+SkylandX C01 / D03 ROS 2 Driver is a lightweight ROS 2 driver package for the SkylandX C01 and D03 solid-state LiDARs. Both models share the same UDP protocol and packet format, so a single driver binary works with either model without a model-selection parameter. The UDP protocol is implemented directly, so no vendor SDK is required, and point clouds / IMU data are published as standard ROS 2 messages.
 
   **Note :**
 
@@ -10,11 +10,25 @@ SkylandX C01 ROS2 Driver is a lightweight ROS 2 driver package for the SkylandX 
 
   **Features :**
 
+  * One driver for both C01 and D03. No model-specific build or parameter is required.
   * No vendor SDK. UDP communication is implemented directly.
   * Automatic LiDAR IP detection. Only the host IP needs to be configured.
   * Multi-LiDAR support. An optional LiDAR IP suffix distinguishes topic names.
   * Standard `sensor_msgs/PointCloud2` output at 10 Hz and `sensor_msgs/Imu` output at about 200 Hz.
   * Interactive recording and playback tool (`record_tool.sh`) for IMU CSV and rosbag files.
+
+## Supported models
+
+| Model | FOV (H × V) | Range | Point rate (dual / single) | Frame rate | Size | Weight |
+| ----- | ----------- | ----- | -------------------------- | ---------- | ---- | ------ |
+| C01 | 360° × 65° (−20°…+45°) | 40 m @10% / 70 m @80% | 216,000 / 108,000 pts/s | up to 30 Hz | 73 × 73.75 × 77.8 mm | 420 g |
+| D03 | 360° × 90° (−42°…+48°) | 40 m @10% / 70 m @80% | 300,000 / 150,000 pts/s | 10 Hz typical, up to 30 Hz | 80 × 80 × 89 mm | 420 g |
+
+Both models use a 905 nm Class 1 laser, a 200 Hz IMU (3-axis accelerometer + 3-axis gyroscope), a UDP interface, IP67 protection, 100 klux ambient-light immunity, 12–30 V DC input and 15 W maximum power. Both use non-repetitive scanning.
+
+  **Note :**
+
+  The driver output rate is controlled by `lidar_publish_time_interval` (default `0.1` s, i.e. 10 Hz) and is independent of the LiDAR frame rate. Set it to `0.0333` for approximately 30 Hz output.
 
 ## 1. Preparation
 
@@ -58,12 +72,12 @@ pip3 install numpy pyyaml
 ### 2.1 Clone the source code
 
 ```shell
-git clone https://github.com/SCUT-RobotIC/SkylandX_C01_ros2_driver.git ~/ws/src/SkylandX_C01_ros2_driver
+git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/Skylandx_ros_driver
 ```
 
   **Note :**
 
-  Be sure to clone the source code into a '[work_space]/src/' folder (as shown above), otherwise colcon will not find the package.
+  The ROS package name is still `c01_driver`; the repository is `Skylandx_ros_driver`. Be sure to clone the source code into a '[work_space]/src/' folder (as shown above), otherwise colcon will not find the package.
 
 ### 2.2 Build
 
@@ -90,15 +104,15 @@ Or run the node directly with a parameter file:
 
 ```shell
 ros2 run c01_driver c01_driver_node --ros-args \
-  --params-file ~/ws/src/SkylandX_C01_ros2_driver/config/param.yaml
+  --params-file ~/ws/src/Skylandx_ros_driver/config/param.yaml
 ```
 
 ### 2.4 Published topics
 
-| Topic        | Type                          | Rate     | Description                                        |
-| ------------ | ----------------------------- | -------- | -------------------------------------------------- |
-| `/C01/lidar` | `sensor_msgs/PointCloud2`     | 10 Hz    | Point cloud; fields x/y/z/intensity/timestamp      |
-| `/C01/imu`   | `sensor_msgs/Imu`             | ~200 Hz  | Raw IMU data                                       |
+| Topic              | Type                          | Rate     | Description                                        |
+| ------------------ | ----------------------------- | -------- | -------------------------------------------------- |
+| `/Skylandx/lidar`  | `sensor_msgs/PointCloud2`     | 10 Hz    | Point cloud; fields x/y/z/intensity/timestamp      |
+| `/Skylandx/imu`    | `sensor_msgs/Imu`             | ~200 Hz  | Raw IMU data                                       |
 
 The point cloud fields are as follows:
 
@@ -116,12 +130,17 @@ float64 timestamp  # Timestamp of the point, unit: s
 
   **Note :**
 
-  The IMU module of the C01 is not mounted at the LiDAR ranging center. The offset relative to the ranging center is **x: 18.90 mm, y: 24.64 mm, z: -53.5 mm**. Compensate this offset in your system when strict IMU-LiDAR alignment is required.
+  The IMU module is not mounted at the LiDAR ranging center. The offset is model-specific:
+
+  * C01: **x: 18.90 mm, y: 24.64 mm, z: -53.5 mm** (reference value).
+  * D03: refer to the D03 manual or factory calibration.
+
+  Compensate this offset in your system when strict IMU-LiDAR alignment is required.
 
 ### 2.5 Package layout
 
 ```text
-SkylandX_C01_ros2_driver/
+Skylandx_ros_driver/
 ├── CMakeLists.txt
 ├── package.xml
 ├── README.md                   # English README (default)
@@ -143,15 +162,15 @@ SkylandX_C01_ros2_driver/
 
 All parameters are defined in `config/param.yaml`:
 
-| Parameter                     | Description                                                         | Default           |
-| ----------------------------- | ------------------------------------------------------------------- | ----------------- |
-| `lidar_topic`                 | Topic name of the point cloud                                       | `/C01/lidar`      |
-| `lidar_frame`                 | Frame ID of the point cloud                                         | `c01_frame`       |
-| `imu_topic`                   | Topic name of the IMU data                                          | `/C01/imu`        |
-| `imu_frame`                   | Frame ID of the IMU data                                            | `imu_frame`       |
-| `lidar_publish_time_interval` | Publishing period of the point cloud, unit: s                       | `0.1`             |
-| `host_ip`                     | **IP address of the host network interface connected to the LiDAR** | `192.168.100.150` |
-| `is_topic_name_with_lidar_ip` | Append the LiDAR IP suffix to topic names (multi-LiDAR mode)        | `false`           |
+| Parameter                     | Description                                                         | Default              |
+| ----------------------------- | ------------------------------------------------------------------- | -------------------- |
+| `lidar_topic`                 | Topic name of the point cloud                                       | `/Skylandx/lidar`    |
+| `lidar_frame`                 | Frame ID of the point cloud                                         | `c01_frame`          |
+| `imu_topic`                   | Topic name of the IMU data                                          | `/Skylandx/imu`      |
+| `imu_frame`                   | Frame ID of the IMU data                                            | `imu_frame`          |
+| `lidar_publish_time_interval` | Publishing period of the point cloud, unit: s                       | `0.1`                |
+| `host_ip`                     | **IP address of the host network interface connected to the LiDAR** | `192.168.100.150`    |
+| `is_topic_name_with_lidar_ip` | Append the LiDAR IP suffix to topic names (multi-LiDAR mode)        | `false`              |
 
 ### 3.2 LiDAR IP auto-detection
 
@@ -162,7 +181,7 @@ The driver identifies the LiDAR IP from the source address of the received packe
    * point cloud port: **56301**
    * IMU port: **56401**
 
-2. Once powered on, the C01 sends UDP packets from its own IP with fixed source ports:
+2. Once powered on, the LiDAR sends UDP packets from its own IP with fixed source ports:
 
    * point cloud data: source port **56300**
    * IMU data: source port **56400**
@@ -171,7 +190,7 @@ The driver identifies the LiDAR IP from the source address of the received packe
 
 4. The source IP of the packet, `sender_endpoint.address()`, is passed to the callback as the LiDAR IP. In other words, **the driver does not need to know the LiDAR IP in advance; the first received packet is enough to identify it**.
 
-5. Multi-LiDAR support: the node keeps an `unordered_map` keyed by LiDAR IP, and each LiDAR has its own publishers. When `is_topic_name_with_lidar_ip` is `true`, topic names get an `_ip1_ip2_ip3_ip4` suffix (for example `/C01/lidar_192_168_100_100`) so that data from different LiDARs can be distinguished.
+5. Multi-LiDAR support: the node keeps an `unordered_map` keyed by LiDAR IP, and each LiDAR has its own publishers. When `is_topic_name_with_lidar_ip` is `true`, topic names get an `_ip1_ip2_ip3_ip4` suffix (for example `/Skylandx/lidar_192_168_100_100`) so that data from different LiDARs can be distinguished.
 
 ### 3.3 Multi-LiDAR mode
 
@@ -186,7 +205,7 @@ To connect more than one LiDAR to the same host:
 `record_tool.sh` is an interactive tool that covers recording and playback. It starts the driver automatically when needed.
 
 ```shell
-cd ~/ws/src/SkylandX_C01_ros2_driver
+cd ~/ws/src/Skylandx_ros_driver
 ./record_tool.sh
 ```
 
@@ -220,7 +239,7 @@ Replay any rosbag in `record/` for offline validation:
 
   * topic selection: all topics / IMU only / point cloud only;
   * playback rate (0.5×, 2.0×, ...) and loop playback;
-  * when the driver is running, topics are remapped to `/C01/bag/*` by default so that playback and live data do not interfere with each other.
+  * when the driver is running, topics are remapped to `/Skylandx/bag/*` by default so that playback and live data do not interfere with each other.
 
 ### 4.4 Helper scripts
 
@@ -235,7 +254,7 @@ Replay any rosbag in `record/` for offline validation:
 
 ### 5.1 No point cloud is displayed in RViz
 
-Check the "Fixed Frame" field in the RViz "Global Options" panel. Set it to `c01_frame` (or the value of `lidar_frame`), and make sure a `PointCloud2` display is subscribed to `/C01/lidar`.
+Check the "Fixed Frame" field in the RViz "Global Options" panel. Set it to `c01_frame` (or the value of `lidar_frame`), and make sure a `PointCloud2` display is subscribed to `/Skylandx/lidar`.
 
 ### 5.2 No data is received from the LiDAR
 
@@ -245,7 +264,7 @@ Check the "Fixed Frame" field in the RViz "Global Options" panel. Set it to `c01
 
 ### 5.3 Data from multiple LiDARs is mixed on the same topics
 
-Set `is_topic_name_with_lidar_ip: true` in `config/param.yaml`. Each LiDAR then publishes to its own topics with an `_ip1_ip2_ip3_ip4` suffix, for example `/C01/lidar_192_168_100_100`.
+Set `is_topic_name_with_lidar_ip: true` in `config/param.yaml`. Each LiDAR then publishes to its own topics with an `_ip1_ip2_ip3_ip4` suffix, for example `/Skylandx/lidar_192_168_100_100`.
 
 ### 5.4 `record_tool.sh` reports that no ROS 2 environment is found
 

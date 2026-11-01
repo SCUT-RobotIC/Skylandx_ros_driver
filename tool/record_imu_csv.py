@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""录制 C01 IMU 数据到 CSV 文件,支持姿态自动识别与标记.
+"""录制 SkylandX IMU 数据到 CSV 文件,支持姿态自动识别与标记.
 
 用法:
     # 普通录制(自动识别姿态并写入 CSV 注释头)
-    python3 record_imu_csv.py --imu-topic /C01/imu \
+    python3 record_imu_csv.py --imu-topic /Skylandx/imu \
         --duration-min 20 --output record/imu_20260912_120000.csv
 
 姿态标记:
@@ -12,8 +12,8 @@
     当前姿态(x/y/z 哪一轴朝上或朝下),写入 CSV 注释头 `# pose: z_up`。
 
 CSV 格式(# 开头为注释行):
-    # C01 IMU CSV 记录
-    # topic: /C01/imu
+    # SkylandX IMU CSV 记录
+    # topic: /Skylandx/imu
     # pose: z_up
     # columns: timestamp_sec, gyro_x, gyro_y, gyro_z (rad/s), accel_x, accel_y, accel_z (m/s^2)
     timestamp_sec,gyro_x,gyro_y,gyro_z,accel_x,accel_y,accel_z
@@ -60,7 +60,7 @@ class ImuCsvRecorder(Node):
 
         os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
         self.file = open(output, "w", newline="", encoding="utf-8")
-        self.file.write("# C01 IMU CSV 记录\n")
+        self.file.write("# SkylandX IMU CSV 记录\n")
         self.file.write(f"# topic: {imu_topic}\n")
         self.file.flush()
 
@@ -161,8 +161,8 @@ class ImuCsvRecorder(Node):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="C01 IMU CSV 录制(支持姿态自动识别标记)")
-    parser.add_argument("--imu-topic", default="/C01/imu", help="IMU 话题名")
+    parser = argparse.ArgumentParser(description="SkylandX IMU CSV 录制(支持姿态自动识别标记)")
+    parser.add_argument("--imu-topic", default="/Skylandx/imu", help="IMU 话题名")
     parser.add_argument("--duration-min", type=float, default=20.0,
                         help="录制时长(分钟),默认 20")
     parser.add_argument("--output", required=True, help="输出 CSV 文件路径")

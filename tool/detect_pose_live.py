@@ -3,7 +3,7 @@
 """实时订阅 IMU 话题,识别设备当前摆放姿态(正放/侧放/倒放).
 
 用法:
-    python3 detect_pose_live.py --imu-topic /C01/imu --seconds 3
+    python3 detect_pose_live.py --imu-topic /Skylandx/imu --seconds 3
 
 退出码:
     0  识别成功,打印姿态名(如 z_up / x_down)
@@ -65,8 +65,8 @@ class PoseDetector(Node):
 def main():
     parser = argparse.ArgumentParser(
         description="识别 IMU 设备当前摆放姿态(正放/侧放/倒放)")
-    parser.add_argument("--imu-topic", default="/C01/imu",
-                        help="IMU 话题(默认 /C01/imu)")
+    parser.add_argument("--imu-topic", default="/Skylandx/imu",
+                        help="IMU 话题(默认 /Skylandx/imu)")
     parser.add_argument("--seconds", type=float, default=3.0,
                         help="检测时长秒数(默认 3)")
     args = parser.parse_args()

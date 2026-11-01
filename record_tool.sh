@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-# C01 雷达数据录制与回放工具
+# SkylandX C01/D03 雷达数据录制与回放工具
 #
 # 功能:
 #   1. 数据录制:
@@ -12,8 +12,8 @@
 #      的 pose_info.yaml 或 CSV 注释头
 #      数据统一保存到本目录下的 record/ 目录
 #   2. rosbag 一键播放:
-#      选择 record/ 中的 rosbag 回放 /C01 话题,支持话题选择、
-#      倍速、循环与话题重映射(/C01/bag/*),用于离线验证
+#      选择 record/ 中的 rosbag 回放 /Skylandx 话题,支持话题选择、
+#      倍速、循环与话题重映射(/Skylandx/bag/*),用于离线验证
 #   3. 启动驱动:
 #      后台启动 c01_driver,日志见 /tmp/c01_driver_auto.log
 # ============================================================
@@ -37,7 +37,7 @@ if [ -z "${ROS_DISTRO:-}" ]; then
     echo "[错误] 未找到 ROS2 环境,请先安装并 source ROS2 的 setup.bash"
     exit 1
 fi
-# 若工作空间已安装本包,加载本地环境(使 /C01/imu 等话题消息类型可用)
+# 若工作空间已安装本包,加载本地环境(使 /Skylandx/imu 等话题消息类型可用)
 WS_SETUP="$SCRIPT_DIR/../../install/setup.bash"
 if [ -f "$WS_SETUP" ]; then
     # shellcheck disable=SC1090
@@ -63,8 +63,8 @@ check_python_deps() {
 DRIVER_LOG="/tmp/c01_driver_auto.log"
 
 driver_is_up() {
-    # 以 /C01/lidar 话题作为驱动在线标志
-    timeout 3 ros2 topic list 2>/dev/null | grep -qx "/C01/lidar"
+    # 以 /Skylandx/lidar 话题作为驱动在线标志
+    timeout 3 ros2 topic list 2>/dev/null | grep -qx "/Skylandx/lidar"
 }
 
 start_driver() {
@@ -118,8 +118,8 @@ start_driver_menu() {
 
 check_imu_topic() {
     local ans
-    if ! timeout 3 ros2 topic list 2>/dev/null | grep -qx "/C01/imu"; then
-        echo "[警告] 未检测到 /C01/imu 话题,请确认雷达驱动正常输出 IMU 数据"
+    if ! timeout 3 ros2 topic list 2>/dev/null | grep -qx "/Skylandx/imu"; then
+        echo "[警告] 未检测到 /Skylandx/imu 话题,请确认雷达驱动正常输出 IMU 数据"
         read -rp "仍要继续吗? (y/N): " ans
         case "$ans" in
             y|Y|yes|YES) ;;
@@ -152,7 +152,7 @@ do_record_imu_csv() {
     echo "[信息] 开始录制 IMU 数据(${minutes} 分钟) -> $out"
     echo "[提示] Ctrl+C 可提前结束,已录数据仍会保存"
     python3 "$TOOL_DIR/record_imu_csv.py" \
-        --imu-topic /C01/imu \
+        --imu-topic /Skylandx/imu \
         --duration-min "$minutes" \
         --output "$out" || true
     echo "[完成] CSV 已保存: $out"
@@ -196,7 +196,7 @@ ask_and_mark_pose() {
     local pose detected
     echo "[信息] 正在识别设备当前姿态(检测 3 秒) ..."
     detected=$(python3 "$TOOL_DIR/detect_pose_live.py" \
-        --imu-topic /C01/imu --seconds 3 2>/dev/null)
+        --imu-topic /Skylandx/imu --seconds 3 2>/dev/null)
     if [ -n "$detected" ]; then
         echo "  自动识别: $detected ($(pose_label_of "$detected"))"
         echo "  可选姿态: z_up正放 / z_down倒放 / x_up|x_down|y_up|y_down侧放"
@@ -306,8 +306,8 @@ record_menu() {
         read -rp "请选择 [0-4]: " choice
         case "$choice" in
             1) do_record_imu_csv ;;
-            2) do_record_bag "/C01/lidar" "lidar" ;;
-            3) do_record_bag "/C01/lidar /C01/imu" "lidar_imu" ;;
+            2) do_record_bag "/Skylandx/lidar" "lidar" ;;
+            3) do_record_bag "/Skylandx/lidar /Skylandx/imu" "lidar_imu" ;;
             4) do_mark_bag_pose ;;
             0) return ;;
             *) echo "[错误] 无效选择,请输入 0-4" ;;
@@ -321,7 +321,7 @@ main_menu() {
     while true; do
         echo ""
         echo "=================================================="
-        echo "       C01 雷达数据录制与回放工具"
+        echo "       SkylandX C01/D03 雷达数据录制与回放工具"
         echo "=================================================="
         echo "  1) 数据录制(IMU CSV / 点云 rosbag)"
         echo "  2) rosbag 一键播放(离线回放验证)"
@@ -354,28 +354,28 @@ play_one_bag() {
 
     echo ""
     echo "  播放话题:"
-    echo "    1) 全部话题(/C01/lidar + /C01/imu,默认)"
-    echo "    2) 仅 IMU(/C01/imu)"
-    echo "    3) 仅点云(/C01/lidar)"
+    echo "    1) 全部话题(/Skylandx/lidar + /Skylandx/imu,默认)"
+    echo "    2) 仅 IMU(/Skylandx/imu)"
+    echo "    3) 仅点云(/Skylandx/lidar)"
     read -rp "  请选择 [1-3](默认 1): " tchoice
     case "$tchoice" in
-        2) topic_args=("--topics" "/C01/imu") ;;
-        3) topic_args=("--topics" "/C01/lidar") ;;
+        2) topic_args=("--topics" "/Skylandx/imu") ;;
+        3) topic_args=("--topics" "/Skylandx/lidar") ;;
     esac
 
     if driver_is_up; then
         echo ""
         echo "[警告] 驱动正在运行,同话题播放会与实时数据混杂"
-        echo "  1) 重映射到 /C01/bag/* 播放(推荐:与实时数据并存,互不干扰)"
+        echo "  1) 重映射到 /Skylandx/bag/* 播放(推荐:与实时数据并存,互不干扰)"
         echo "  2) 原话题播放(会与实时数据混杂,请自行评估)"
         read -rp "  请选择 [1-2](默认 1): " rchoice
         if [[ "$rchoice" != "2" ]]; then
             # 全部话题:同时重映射;仅 IMU:不重映射点云,反之亦然
             if [[ "$tchoice" != "3" ]]; then
-                remap_args+=("--remap" "/C01/imu:=/C01/bag/imu")
+                remap_args+=("--remap" "/Skylandx/imu:=/Skylandx/bag/imu")
             fi
             if [[ "$tchoice" != "2" ]]; then
-                remap_args+=("--remap" "/C01/lidar:=/C01/bag/lidar")
+                remap_args+=("--remap" "/Skylandx/lidar:=/Skylandx/bag/lidar")
             fi
         fi
     fi
@@ -411,10 +411,10 @@ play_menu() {
     while true; do
         echo ""
         echo "============== rosbag 一键播放(离线回放) =============="
-        echo "[说明] 回放已录制 rosbag 中的 /C01 话题,用于离线验证:"
+        echo "[说明] 回放已录制 rosbag 中的 /Skylandx 话题,用于离线验证:"
         echo "       查看点云/IMU 数据、测试下游算法等"
-        echo "[提示] 驱动运行时默认重映射到 /C01/bag/*,可在另一终端用"
-        echo "       ros2 topic echo /C01/bag/imu 查看回放数据"
+        echo "[提示] 驱动运行时默认重映射到 /Skylandx/bag/*,可在另一终端用"
+        echo "       ros2 topic echo /Skylandx/bag/imu 查看回放数据"
         local i=1 f
         for f in "${BAGS[@]}"; do
             echo "  $i) $(basename "$f")$(bag_pose_tag "$f")"

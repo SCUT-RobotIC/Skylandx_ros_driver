@@ -1,8 +1,8 @@
-# SkylandX C01 雷达 ROS2 驱动
+# SkylandX C01 / D03 雷达 ROS2 驱动
 
 [English](README.md) | [**简体中文**](README.zh-CN.md)
 
-SkylandX C01 ROS2 驱动是面向 SkylandX C01 固态激光雷达的轻量级 ROS2 驱动包。驱动直接实现 UDP 协议,不依赖任何厂商 SDK,点云与 IMU 数据均以标准 ROS2 消息发布。
+SkylandX C01 / D03 ROS2 驱动是面向 SkylandX C01 与 D03 固态激光雷达的轻量级 ROS2 驱动包。两款雷达共用同一套 UDP 协议与数据包格式,同一份驱动无需型号选择参数即可直接使用。驱动直接实现 UDP 协议,不依赖任何厂商 SDK,点云与 IMU 数据均以标准 ROS2 消息发布。
 
   **注意:**
 
@@ -10,11 +10,25 @@ SkylandX C01 ROS2 驱动是面向 SkylandX C01 固态激光雷达的轻量级 RO
 
   **特性:**
 
+  * 一份驱动同时支持 C01 与 D03,无需按型号编译或配置。
   * 不依赖雷达 SDK,直接实现 UDP 通信。
   * 自动识别雷达 IP,只需配置主机 IP。
   * 支持多雷达,可选在话题名后附加雷达 IP 后缀。
   * 点云以标准 `sensor_msgs/PointCloud2` 发布,10 Hz;IMU 以 `sensor_msgs/Imu` 发布,约 200 Hz。
   * 交互式录制与回放工具 `record_tool.sh`,支持 IMU CSV 与 rosbag 录制。
+
+## 支持的型号
+
+| 型号 | 视场角(水平 × 垂直) | 测距 | 点频(双线 / 单线) | 帧率 | 尺寸 | 重量 |
+| ---- | -------------------- | ---- | ------------------ | ---- | ---- | ---- |
+| C01 | 360° × 65°(−20°…+45°) | 40 m @10% / 70 m @80% | 216,000 / 108,000 pts/s | 最高 30 Hz | 73 × 73.75 × 77.8 mm | 420 g |
+| D03 | 360° × 90°(−42°…+48°) | 40 m @10% / 70 m @80% | 300,000 / 150,000 pts/s | 典型 10 Hz,最高 30 Hz | 80 × 80 × 89 mm | 420 g |
+
+两款雷达均采用 905 nm Class 1 激光、200 Hz IMU(3 轴加速度 + 3 轴角速度)、UDP 接口、IP67 防护、100 klux 抗强光、12–30 V DC 供电,最大功率 15 W,均为非重复扫描。
+
+  **注意:**
+
+  驱动输出频率由 `lidar_publish_time_interval` 控制(默认 `0.1` s,即 10 Hz),与雷达自身帧率无关。如需约 30 Hz 输出,可将其设为 `0.0333`。
 
 ## 1. 准备工作
 
@@ -58,12 +72,12 @@ pip3 install numpy pyyaml
 ### 2.1 克隆源码
 
 ```shell
-git clone https://github.com/SCUT-RobotIC/SkylandX_C01_ros2_driver.git ~/ws/src/SkylandX_C01_ros2_driver
+git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/Skylandx_ros_driver
 ```
 
   **注意:**
 
-  请务必将源码克隆到 '[工作空间]/src/' 目录下(如上所示),否则 colcon 将无法找到该包。
+  ROS 包名仍为 `c01_driver`,仓库名为 `Skylandx_ros_driver`。请务必将源码克隆到 '[工作空间]/src/' 目录下(如上所示),否则 colcon 将无法找到该包。
 
 ### 2.2 编译
 
@@ -90,15 +104,15 @@ ros2 launch c01_driver c01_driver.launch.py
 
 ```shell
 ros2 run c01_driver c01_driver_node --ros-args \
-  --params-file ~/ws/src/SkylandX_C01_ros2_driver/config/param.yaml
+  --params-file ~/ws/src/Skylandx_ros_driver/config/param.yaml
 ```
 
 ### 2.4 发布的话题
 
-| 话题         | 类型                       | 频率     | 说明                                      |
-| ------------ | -------------------------- | -------- | ----------------------------------------- |
-| `/C01/lidar` | `sensor_msgs/PointCloud2`  | 10 Hz    | 点云,字段 x/y/z/intensity/timestamp      |
-| `/C01/imu`   | `sensor_msgs/Imu`          | ~200 Hz  | 原始 IMU 数据                             |
+| 话题               | 类型                       | 频率     | 说明                                      |
+| ------------------ | -------------------------- | -------- | ----------------------------------------- |
+| `/Skylandx/lidar`  | `sensor_msgs/PointCloud2`  | 10 Hz    | 点云,字段 x/y/z/intensity/timestamp      |
+| `/Skylandx/imu`    | `sensor_msgs/Imu`          | ~200 Hz  | 原始 IMU 数据                             |
 
 点云字段如下:
 
@@ -116,12 +130,17 @@ float64 timestamp  # 点时间戳,单位:s
 
   **注意:**
 
-  C01 的 IMU 模块未安装在激光测距中心位置,相对测距中心的偏移为 **x: 18.90 mm,y: 24.64 mm,z: -53.5 mm**。在需要 IMU 与激光严格对齐的场景中,请务必在系统中补偿该偏移。
+  IMU 模块未安装在激光测距中心位置,偏移随型号不同:
+
+  * C01:**x: 18.90 mm,y: 24.64 mm,z: -53.5 mm**(参考值)。
+  * D03:请以 D03 手册或出厂标定为准。
+
+  在需要 IMU 与激光严格对齐的场景中,请务必在系统中补偿该偏移。
 
 ### 2.5 目录结构
 
 ```text
-SkylandX_C01_ros2_driver/
+Skylandx_ros_driver/
 ├── CMakeLists.txt
 ├── package.xml
 ├── README.md                   # 英文 README(GitHub 默认显示)
@@ -143,15 +162,15 @@ SkylandX_C01_ros2_driver/
 
 所有参数均在 `config/param.yaml` 中定义:
 
-| 参数                          | 说明                                                   | 默认值            |
-| ----------------------------- | ------------------------------------------------------ | ----------------- |
-| `lidar_topic`                 | 点云话题名                                             | `/C01/lidar`      |
-| `lidar_frame`                 | 点云坐标系                                             | `c01_frame`       |
-| `imu_topic`                   | IMU 话题名                                             | `/C01/imu`        |
-| `imu_frame`                   | IMU 坐标系                                             | `imu_frame`       |
-| `lidar_publish_time_interval` | 点云发布周期,单位:s                                   | `0.1`             |
-| `host_ip`                     | **与雷达相连网卡的主机 IP**                            | `192.168.100.150` |
-| `is_topic_name_with_lidar_ip` | 话题名是否附加雷达 IP 后缀(多雷达)                    | `false`           |
+| 参数                          | 说明                                                   | 默认值               |
+| ----------------------------- | ------------------------------------------------------ | -------------------- |
+| `lidar_topic`                 | 点云话题名                                             | `/Skylandx/lidar`    |
+| `lidar_frame`                 | 点云坐标系                                             | `c01_frame`          |
+| `imu_topic`                   | IMU 话题名                                             | `/Skylandx/imu`      |
+| `imu_frame`                   | IMU 坐标系                                             | `imu_frame`          |
+| `lidar_publish_time_interval` | 点云发布周期,单位:s                                   | `0.1`                |
+| `host_ip`                     | **与雷达相连网卡的主机 IP**                            | `192.168.100.150`    |
+| `is_topic_name_with_lidar_ip` | 话题名是否附加雷达 IP 后缀(多雷达)                    | `false`              |
 
 ### 3.2 雷达 IP 自动检测
 
@@ -162,7 +181,7 @@ SkylandX_C01_ros2_driver/
    * 点云端口:**56301**
    * IMU 端口:**56401**
 
-2. C01 雷达上电后,会从自身的 IP、以固定源端口持续向主机发送 UDP 数据:
+2. 雷达上电后,会从自身的 IP、以固定源端口持续向主机发送 UDP 数据:
 
    * 点云数据:源端口 **56300**
    * IMU 数据:源端口 **56400**
@@ -171,7 +190,7 @@ SkylandX_C01_ros2_driver/
 
 4. 驱动将 `sender_endpoint.address()`(即数据包的源 IP,也就是雷达的 IP)作为雷达 IP 传入回调。也就是说,**驱动不需要预先知道雷达 IP,收到的第一帧数据即可自动识别**。
 
-5. 多雷达支持:节点以雷达 IP 为 key 维护一个 `unordered_map`,每台雷达对应一个独立的发布者。若开启 `is_topic_name_with_lidar_ip`,话题名会自动附加 `_ip1_ip2_ip3_ip4` 后缀(如 `/C01/lidar_192_168_100_100`),以区分多台雷达的数据。
+5. 多雷达支持:节点以雷达 IP 为 key 维护一个 `unordered_map`,每台雷达对应一个独立的发布者。若开启 `is_topic_name_with_lidar_ip`,话题名会自动附加 `_ip1_ip2_ip3_ip4` 后缀(如 `/Skylandx/lidar_192_168_100_100`),以区分多台雷达的数据。
 
 ### 3.3 多雷达模式
 
@@ -186,7 +205,7 @@ SkylandX_C01_ros2_driver/
 `record_tool.sh` 是覆盖录制与回放的交互式工具,需要时会自动启动驱动。
 
 ```shell
-cd ~/ws/src/SkylandX_C01_ros2_driver
+cd ~/ws/src/Skylandx_ros_driver
 ./record_tool.sh
 ```
 
@@ -216,7 +235,7 @@ cd ~/ws/src/SkylandX_C01_ros2_driver
 
   * 话题选择:全部 / 仅 IMU / 仅点云;
   * 倍速播放(0.5×、2.0× 等)与循环播放;
-  * 驱动运行时自动将话题重映射到 `/C01/bag/*`,与实时数据并存且互不干扰。
+  * 驱动运行时自动将话题重映射到 `/Skylandx/bag/*`,与实时数据并存且互不干扰。
 
 ### 4.4 工具脚本
 
@@ -231,7 +250,7 @@ cd ~/ws/src/SkylandX_C01_ros2_driver
 
 ### 5.1 RViz 中没有点云显示
 
-检查 RViz "Global Options" 面板中的 "Fixed Frame" 是否设置为 `c01_frame`(或 `lidar_frame` 的值),并确认已添加订阅 `/C01/lidar` 的 `PointCloud2` 显示项。
+检查 RViz "Global Options" 面板中的 "Fixed Frame" 是否设置为 `c01_frame`(或 `lidar_frame` 的值),并确认已添加订阅 `/Skylandx/lidar` 的 `PointCloud2` 显示项。
 
 ### 5.2 收不到雷达数据
 
@@ -241,7 +260,7 @@ cd ~/ws/src/SkylandX_C01_ros2_driver
 
 ### 5.3 多台雷达的数据混在同一话题
 
-在 `config/param.yaml` 中设置 `is_topic_name_with_lidar_ip: true`。此后每台雷达分别发布到带 `_ip1_ip2_ip3_ip4` 后缀的话题,例如 `/C01/lidar_192_168_100_100`。
+在 `config/param.yaml` 中设置 `is_topic_name_with_lidar_ip: true`。此后每台雷达分别发布到带 `_ip1_ip2_ip3_ip4` 后缀的话题,例如 `/Skylandx/lidar_192_168_100_100`。
 
 ### 5.4 `record_tool.sh` 提示未找到 ROS2 环境
 
