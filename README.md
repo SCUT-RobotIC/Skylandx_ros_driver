@@ -266,6 +266,10 @@ Set `is_topic_name_with_lidar_ip: true` in `config/param.yaml`. Each LiDAR then 
 
 Source a ROS 2 environment before running the script, or make sure ROS 2 is installed in `/opt/ros/humble`, `/opt/ros/jazzy` or `/opt/ros/rolling`.
 
+### 5.5 What is the shape of the LiDAR scan pattern?
+
+The scan stripes are vertical. Some SLAM algorithms assume horizontal scan lines or a specific point-cloud distribution, so they may need targeted adaptation for this vertical pattern.
+
 ## 6. License
 
 This project is released under the **MIT License**.
