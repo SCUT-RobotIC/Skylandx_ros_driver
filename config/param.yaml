@@ -5,4 +5,4 @@ imu_frame: imu_frame
 lidar_publish_time_interval: 0.1
 # 主机连接雷达网卡的 IPv4 地址；请按本机 192.168.100.x 配置修改。
 host_ip: 192.168.100.150
-is_topic_name_with_lidar_ip: false
+is_topic_name_with_lidar_ip: false # 是否在话题名后面加雷达ip，可以用于区分多个雷达
