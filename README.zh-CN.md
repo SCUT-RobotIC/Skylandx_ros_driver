@@ -270,3 +270,13 @@ Copyright (C) 2025 Yingjie Huang
 Copyright (C) 2026 SCUT-RobotIC
 
 许可证全文见 [LICENSE.txt](LICENSE.txt)。
+
+## 关于我们
+
+我们来自华南理工大学广州国际校区 RobotIC 实验室。技术自由与创新，是我们保持韧性、不断前行的动力。
+
+如果这个工具包为你节省了时间，或对你的研究有所助益，欢迎关注并支持这个由热爱与信念支撑的 ROBOCON 机器人实验室团队。
+
+<p align="center">
+  <img src="docs/lab_contact.png" alt="RobotIC 实验室联系方式" width="480">
+</p>

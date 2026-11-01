@@ -274,3 +274,13 @@ Copyright (C) 2025 Yingjie Huang
 Copyright (C) 2026 SCUT-RobotIC
 
 The full license text is available in [LICENSE.txt](LICENSE.txt).
+
+## About us
+
+We are the RobotIC Lab at the Guangzhou International Campus of South China University of Technology (SCUT). Technical freedom and innovation are what keep us resilient and moving forward.
+
+If this toolkit has saved you time or contributed to your research, we would be delighted if you would follow and support our ROBOCON robotics lab — a community sustained by passion and conviction.
+
+<p align="center">
+  <img src="docs/lab_contact.png" alt="RobotIC Lab contact information" width="480">
+</p>
