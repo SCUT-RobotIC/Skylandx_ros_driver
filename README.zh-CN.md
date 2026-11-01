@@ -262,6 +262,10 @@ cd ~/ws/src/Skylandx_ros_driver
 
 运行脚本前先 source ROS2 环境,或确认 ROS2 安装在 `/opt/ros/humble`、`/opt/ros/jazzy`、`/opt/ros/rolling` 之一。
 
+### 5.5 这个雷达的扫描条纹是什么形状的?
+
+扫描条纹是竖直的。部分 SLAM 算法默认假设水平扫描线或特定的点云分布,使用前可能需要针对这种竖直条纹做适配。
+
 ## 6. 许可证
 
 本项目遵循 **MIT License**。
