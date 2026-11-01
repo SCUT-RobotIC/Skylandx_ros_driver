@@ -4,10 +4,6 @@
 
 SkylandX C01 / D03 ROS 2 Driver is a lightweight ROS 2 driver package for the SkylandX C01 and D03 solid-state LiDARs. Both models share the same UDP protocol and packet format, so a single driver binary works with either model without a model-selection parameter. The UDP protocol is implemented directly, so no vendor SDK is required, and point clouds / IMU data are published as standard ROS 2 messages.
 
-  **Note :**
-
-  As a debugging and evaluation tool, this driver is not recommended for mass production. You should optimize the code based on the original source to meet your various needs.
-
   **Features :**
 
   * One driver for both C01 and D03. No model-specific build or parameter is required.
