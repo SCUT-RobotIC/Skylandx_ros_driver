@@ -3,7 +3,7 @@
 <package format="3">
   <name>c01_driver</name>
   <version>1.0.0</version>
-  <description>an implementation of the C01 LiDAR driver</description>
+  <description>ROS 2 driver for SkylandX C01 and D03 LiDARs</description>
   <maintainer email="147704638+GZ89mid@users.noreply.github.com">SCUT-RobotIC</maintainer>
   <license>MIT</license>
   <author email="1709185482@qq.com">Yingjie Huang</author>

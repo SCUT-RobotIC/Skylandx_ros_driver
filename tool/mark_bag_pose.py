@@ -60,7 +60,7 @@ def write_pose_info(bag_dir, pose, method):
     return path
 
 
-def auto_detect(bag_dir, imu_topic="/C01/imu"):
+def auto_detect(bag_dir, imu_topic="/Skylandx/imu"):
     """取 bag 中 IMU 数据最静止的 10 秒段均值识别姿态."""
     ts, gyro, accel = extract_imu_from_bag(bag_dir, imu_topic)
     n = len(ts)
@@ -91,8 +91,8 @@ def main():
                         help="自动检测 bag 静止段姿态")
     parser.add_argument("--query", action="store_true",
                         help="仅查询并打印已有标记")
-    parser.add_argument("--imu-topic", default="/C01/imu",
-                        help="IMU 话题(默认 /C01/imu)")
+    parser.add_argument("--imu-topic", default="/Skylandx/imu",
+                        help="IMU 话题(默认 /Skylandx/imu)")
     args = parser.parse_args()
 
     if not os.path.isfile(os.path.join(args.bag, "metadata.yaml")):
