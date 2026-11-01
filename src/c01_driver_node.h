@@ -1,0 +1,68 @@
+/**
+ * This file is part of C01 driver.
+ * Copyright (C) 2025  Yingjie Huang
+ * Copyright (C) 2026  SCUT-RobotIC
+ * Licensed under the MIT License. See License.txt in the project root for license information.
+ */
+
+#pragma once
+
+#include "c01_driver.h"
+#include <mutex>
+#include <rclcpp/publisher.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <unordered_map>
+
+namespace c01_driver {
+
+    class LidarPublisher {
+    private:
+        std::vector<Point> points_wait_to_publish;
+        std::vector<ImuMsg> imu_wait_to_publish;
+        std::vector<Point> points_to_publish;
+        std::vector<ImuMsg> imu_to_publish;
+        bool is_init = false;
+        std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::PointCloud2>> pointcloud_publisher;
+        std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::Imu>> imu_publisher;
+
+    public:
+        LidarPublisher() = default;
+
+        void make_sure_init(rclcpp::Node &node, const std::string &lidar_topic, const std::string &imu_topic);
+
+        void make_sure_init(rclcpp::Node &node, const std::string &lidar_topic, const std::string &imu_topic, const asio::ip::address &lidar_ip);
+
+        void on_receive_pointcloud(const std::vector<Point> &points);
+
+        void on_receive_imu(const ImuMsg &imu_msg);
+
+        void prepare_pointcloud_to_publish();
+
+        void prepare_imu_to_publish();
+
+        void publish_pointcloud(const std::string &frame_id) const;
+
+        void publish_imu(const std::string &frame_id) const;
+    };
+
+    class C01DriverNode : public rclcpp::Node {
+    private:
+        asio::io_context io_context;
+        std::mutex mutex;
+        std::thread io_thread;
+        std::unique_ptr<c01_driver::C01Driver> c01_driver;
+        LidarPublisher lidar_publisher;
+        std::unordered_map<asio::ip::address, LidarPublisher, IpAddressHasher> muti_lidar_publisher;
+        std::vector<std::pair<asio::ip::address, LidarPublisher *>> muti_lidar_publisher_temp;
+        rclcpp::TimerBase::SharedPtr publish_pointcloud_timer;
+        rclcpp::TimerBase::SharedPtr publish_imu_timer;
+
+    public:
+        explicit C01DriverNode(const rclcpp::NodeOptions &options);
+
+        ~C01DriverNode();
+    };
+
+}// namespace c01_driver
