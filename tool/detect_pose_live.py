@@ -2,48 +2,37 @@
 # -*- coding: utf-8 -*-
 """实时订阅 IMU 话题,识别设备当前摆放姿态(正放/侧放/倒放).
 
-用法:
-    python3 detect_pose_live.py --imu-topic /Skylandx/imu --seconds 3
-
 退出码:
     0  识别成功,打印姿态名(如 z_up / x_down)
     1  无法识别(数据不足或设备在晃动)
-    2  话题不可用
+    2  话题不可用或检测期间未收到 IMU
 """
 
 import argparse
 import os
 import sys
+import time
 
 import numpy as np
-import rclpy
-from rclpy.node import Node
-from rclpy.qos import QoSPresetProfiles
+import rospy
 from sensor_msgs.msg import Imu
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pose_utils  # noqa: E402
 
 
-class PoseDetector(Node):
-    def __init__(self, imu_topic, seconds):
-        super().__init__("c01_pose_detector")
-        self.seconds = seconds
+class PoseDetector:
+    def __init__(self, imu_topic):
         self.acc_buffer = []
-        self.finished = False
         self.got_message = False
-        self.subscription = self.create_subscription(
-            Imu, imu_topic, self.callback, QoSPresetProfiles.SENSOR_DATA.value)
-        self.timer = self.create_timer(seconds, self.finish)
+        self.subscriber = rospy.Subscriber(
+            imu_topic, Imu, self.callback, queue_size=200)
 
     def callback(self, msg):
         self.got_message = True
         self.acc_buffer.append([msg.linear_acceleration.x,
                                 msg.linear_acceleration.y,
                                 msg.linear_acceleration.z])
-
-    def finish(self):
-        self.finished = True
 
     def detect(self):
         if not self.got_message:
@@ -70,19 +59,21 @@ def main():
     parser.add_argument("--seconds", type=float, default=3.0,
                         help="检测时长秒数(默认 3)")
     args = parser.parse_args()
+    if args.seconds <= 0:
+        parser.error("seconds 必须大于 0")
 
-    rclpy.init()
-    node = PoseDetector(args.imu_topic, args.seconds)
+    rospy.init_node("c01_pose_detector")
+    detector = PoseDetector(args.imu_topic)
+    deadline = time.monotonic() + args.seconds
     try:
-        while rclpy.ok() and not node.finished:
-            rclpy.spin_once(node, timeout_sec=0.1)
+        rate = rospy.Rate(100)
+        while not rospy.is_shutdown() and time.monotonic() < deadline:
+            rate.sleep()
     except KeyboardInterrupt:
         pass
-    pose, accel_mean = node.detect()
-    node.destroy_node()
-    rclpy.shutdown()
 
-    if not node.got_message:
+    pose, accel_mean = detector.detect()
+    if not detector.got_message:
         print(f"[错误] {args.seconds} 秒内未收到 IMU 消息,请检查话题 "
               f"{args.imu_topic}", file=sys.stderr)
         return 2

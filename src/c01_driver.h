@@ -7,11 +7,17 @@
 
 #pragma once
 
-#define ASIO_NO_DEPRECATED
-#include <asio.hpp>
+#include <boost/asio.hpp>
+#include <array>
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <memory>
+#include <string>
 #include <vector>
+
+namespace asio = boost::asio;
 
 namespace c01_driver {
 
@@ -59,9 +65,19 @@ namespace c01_driver {
 
         void stop();
 
-        asio::awaitable<void> receive_pointcloud();
+        void receive_pointcloud();
 
-        asio::awaitable<void> receive_imu();
+        void receive_imu();
+
+    private:
+        void handle_pointcloud(const boost::system::error_code &error_code, std::size_t bytes_received);
+
+        void handle_imu(const boost::system::error_code &error_code, std::size_t bytes_received);
+
+        std::array<uint8_t, 1400> pointcloud_buffer{};
+        std::array<uint8_t, 1400> imu_buffer{};
+        asio::ip::udp::endpoint pointcloud_sender_endpoint;
+        asio::ip::udp::endpoint imu_sender_endpoint;
     };
 
 }// namespace c01_driver

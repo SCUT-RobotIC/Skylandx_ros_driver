@@ -103,7 +103,7 @@ namespace c01_driver {
     static double get_point_timestamp(double packet_timestamp, uint16_t time_interval, uint16_t dot_num, std::size_t point_index) {
         // 单包仅一个点时直接返回包头时间戳;否则按点序号在包内线性插值,
         // 保证同一帧点云内每个点有递增的时间戳(对运动补偿/去畸变有意义)
-        if (dot_num <= 1) [[unlikely]] {
+        if (dot_num <= 1) {
             return packet_timestamp;
         }
         const double packet_interval = static_cast<double>(time_interval) * 1e-7;  // 单位 0.1us -> s
@@ -127,8 +127,8 @@ namespace c01_driver {
         receive_imu_socket.open(asio::ip::udp::v4());
         receive_imu_socket.bind(asio::ip::udp::endpoint(host_ip, 56401));
         // 以协程方式并行接收点云与 IMU 数据
-        co_spawn(io_context, receive_pointcloud(), asio::detached);
-        co_spawn(io_context, receive_imu(), asio::detached);
+        receive_pointcloud();
+        receive_imu();
     }
 
     C01Driver::~C01Driver() {
@@ -137,26 +137,40 @@ namespace c01_driver {
 
     void C01Driver::stop() {
         is_running.store(false, std::memory_order_relaxed);
-        asio::error_code error_code;
+        boost::system::error_code error_code;
         receive_pointcloud_socket.close(error_code);
         receive_imu_socket.close(error_code);
     }
 
-    asio::awaitable<void> C01Driver::receive_pointcloud() {
-        // 点云 UDP 接收协程:过滤源端口 56300,解析 C01 私有协议并回调
-        uint8_t buffer[1400];
-        asio::ip::udp::endpoint sender_endpoint;
-        while (is_running.load(std::memory_order_relaxed)) {
-            asio::error_code error_code;
-            co_await receive_pointcloud_socket.async_receive_from(
-                    asio::buffer(buffer, 1400),
-                    sender_endpoint,
-                    asio::redirect_error(asio::use_awaitable, error_code));
-            // 仅处理雷达点云源端口的数据包,过滤无关流量
-            if (error_code || sender_endpoint.port() != 56300) [[unlikely]] {
-                continue;
-            }
+    void C01Driver::receive_pointcloud() {
+        if (!is_running.load(std::memory_order_relaxed)) {
+            return;
+        }
+        receive_pointcloud_socket.async_receive_from(
+                asio::buffer(pointcloud_buffer), pointcloud_sender_endpoint,
+                [this](const boost::system::error_code &error_code, std::size_t bytes_received) {
+                    handle_pointcloud(error_code, bytes_received);
+                });
+    }
+
+    void C01Driver::handle_pointcloud(const boost::system::error_code &error_code, std::size_t bytes_received) {
+        // 仅处理雷达点云源端口的数据包,过滤无关流量
+        if (!error_code && pointcloud_sender_endpoint.port() == 56300 && bytes_received >= sizeof(DataHeader)) {
+            const auto *buffer = pointcloud_buffer.data();
             const auto &header = *reinterpret_cast<const DataHeader *>(buffer);
+            std::size_t point_size = 0;
+            if (header.data_type == DataType::kC01LidarCartesianCoordinateHighData ||
+                header.data_type == DataType::kC01LidarSphericalCoordinateData) {
+                point_size = sizeof(CartesianHighPoint);
+            } else if (header.data_type == DataType::kC01LidarCartesianCoordinateLowData) {
+                point_size = sizeof(CartesianLowPoint);
+            }
+            const std::size_t payload_size = bytes_received - sizeof(DataHeader);
+            if (point_size == 0 || header.length > bytes_received ||
+                static_cast<std::size_t>(header.dot_num) > payload_size / point_size) {
+                receive_pointcloud();
+                return;
+            }
             double header_timestamp;
             if (header.time_type == TimestampType::kTimestampTypeNoSync) {
                 // 无同步信号:使用本机接收时间
@@ -173,7 +187,7 @@ namespace c01_driver {
                 for (size_t i = 0; i < header.dot_num; ++i) {
                     const auto &raw_point = raw_points[i];
                     // tag 低 6 位非零表示无效点(噪点等),跳过
-                    if (raw_point.tag & 0b00111111) [[unlikely]] {
+                    if (raw_point.tag & 0b00111111) {
                         continue;
                     }
                     Point point;
@@ -188,7 +202,7 @@ namespace c01_driver {
                 const auto *raw_points = reinterpret_cast<const CartesianLowPoint *>(buffer + sizeof(DataHeader));
                 for (size_t i = 0; i < header.dot_num; ++i) {
                     const auto &raw_point = raw_points[i];
-                    if (raw_point.tag & 0b00111111) [[unlikely]] {
+                    if (raw_point.tag & 0b00111111) {
                         continue;
                     }
                     Point point;
@@ -203,7 +217,7 @@ namespace c01_driver {
                 const auto *raw_points = reinterpret_cast<const SphericalPoint *>(buffer + sizeof(DataHeader));
                 for (size_t i = 0; i < header.dot_num; ++i) {
                     const auto &raw_point = raw_points[i];
-                    if (raw_point.tag & 0b00111111) [[unlikely]] {
+                    if (raw_point.tag & 0b00111111) {
                         continue;
                     }
                     Point point;
@@ -218,24 +232,27 @@ namespace c01_driver {
                     points.push_back(point);
                 }
             }
-            on_receive_pointcloud(sender_endpoint.address(), points);
+            on_receive_pointcloud(pointcloud_sender_endpoint.address(), points);
         }
+        receive_pointcloud();
     }
 
-    asio::awaitable<void> C01Driver::receive_imu() {
-        // IMU UDP 接收协程:过滤源端口 56400,解析 IMU 数据(加速度单位 g -> m/s^2)
-        uint8_t buffer[1400];
-        asio::ip::udp::endpoint sender_endpoint;
-        while (is_running.load(std::memory_order_relaxed)) {
-            asio::error_code error_code;
-            co_await receive_imu_socket.async_receive_from(
-                    asio::buffer(buffer, 1400),
-                    sender_endpoint,
-                    asio::redirect_error(asio::use_awaitable, error_code));
-            // 仅处理雷达 IMU 源端口的数据包
-            if (error_code || sender_endpoint.port() != 56400) [[unlikely]] {
-                continue;
-            }
+    void C01Driver::receive_imu() {
+        if (!is_running.load(std::memory_order_relaxed)) {
+            return;
+        }
+        receive_imu_socket.async_receive_from(
+                asio::buffer(imu_buffer), imu_sender_endpoint,
+                [this](const boost::system::error_code &error_code, std::size_t bytes_received) {
+                    handle_imu(error_code, bytes_received);
+                });
+    }
+
+    void C01Driver::handle_imu(const boost::system::error_code &error_code, std::size_t bytes_received) {
+        // 仅处理雷达 IMU 源端口的数据包,并检查包长
+        if (!error_code && imu_sender_endpoint.port() == 56400 &&
+            bytes_received >= sizeof(DataHeader) + sizeof(Imu)) {
+            const auto *buffer = imu_buffer.data();
             const auto &header = *reinterpret_cast<const DataHeader *>(buffer);
             double header_timestamp;
             if (header.time_type == TimestampType::kTimestampTypeNoSync) {
@@ -254,8 +271,9 @@ namespace c01_driver {
             imu_msg.linear_acceleration_x = raw_imu.linear_acceleration_x * kGravity;
             imu_msg.linear_acceleration_y = raw_imu.linear_acceleration_y * kGravity;
             imu_msg.linear_acceleration_z = raw_imu.linear_acceleration_z * kGravity;
-            on_receive_imu(sender_endpoint.address(), imu_msg);
+            on_receive_imu(imu_sender_endpoint.address(), imu_msg);
         }
+        receive_imu();
     }
 
 }// namespace c01_driver

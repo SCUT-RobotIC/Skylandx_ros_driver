@@ -1,79 +1,41 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.5)
 project(c01_driver)
 
-## use c++20
-set(CMAKE_CXX_STANDARD 20)
+add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# enable color output
-set(CMAKE_COLOR_DIAGNOSTICS ON)
-
-## export compile commands for clangd
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# set build type
-if (NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE Release)
-endif()
+find_package(catkin REQUIRED COMPONENTS
+  roscpp
+  sensor_msgs
+)
+find_package(Boost REQUIRED COMPONENTS system)
 
-# enable compile warning
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wno-unused-parameter")
-elseif(MSVC)
-    add_compile_options("/W4")
-    add_compile_options("/wd4100")
-endif()
-
-# fix issues in MSVC
-if(MSVC)
-    add_compile_options("/utf-8")
-endif()
-
-# optimize performance
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    add_compile_options("-march=native")
-    add_compile_options("-ffast-math")
-    add_compile_options("-fno-math-errno")
-endif()
-
-#######################
-## Find dependencies ##
-#######################
-
-find_package(ament_cmake_auto REQUIRED)
-ament_auto_find_build_dependencies()
-
-###########
-## Build ##
-###########
-
-file(GLOB_RECURSE SOURCE src/*.cpp)
-ament_auto_add_library(${PROJECT_NAME} SHARED ${SOURCE})
-rclcpp_components_register_node(${PROJECT_NAME}
-    PLUGIN c01_driver::C01DriverNode
-    EXECUTABLE ${PROJECT_NAME}_node
+catkin_package(
+  CATKIN_DEPENDS roscpp sensor_msgs
+  DEPENDS Boost
 )
 
-#############
-## Testing ##
-#############
+include_directories(
+  ${catkin_INCLUDE_DIRS}
+  ${Boost_INCLUDE_DIRS}
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 
-if(BUILD_TESTING)
-    find_package(ament_lint_auto REQUIRED)
-    list(APPEND AMENT_LINT_AUTO_EXCLUDE
-        ament_cmake_copyright
-        ament_cmake_uncrustify
-    )
-    ament_lint_auto_find_test_dependencies()
-endif()
+add_executable(c01_driver_node
+  src/c01_driver.cpp
+  src/c01_driver_node.cpp
+)
+target_link_libraries(c01_driver_node
+  ${catkin_LIBRARIES}
+  ${Boost_LIBRARIES}
+  pthread
+)
 
-#############
-## Install ##
-#############
-
-ament_auto_package(
-    USE_SCOPED_HEADER_INSTALL_DIR
-    INSTALL_TO_SHARE
-    config
-    launch
+install(TARGETS c01_driver_node
+  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
+install(DIRECTORY launch config
+  DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )

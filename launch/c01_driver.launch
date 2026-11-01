@@ -1,0 +1,5 @@
+<launch>
+  <node pkg="c01_driver" type="c01_driver_node" name="c01_driver" output="screen">
+    <rosparam command="load" file="$(find c01_driver)/config/param.yaml" />
+  </node>
+</launch>

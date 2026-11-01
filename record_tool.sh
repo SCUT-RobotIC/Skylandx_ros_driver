@@ -8,12 +8,12 @@
 #      - 仅 IMU      -> CSV 文件
 #      - 仅点云      -> rosbag
 #      - 点云 + IMU  -> rosbag
-#      录制时可标记设备摆放姿态(正放/侧放/倒放),写入 bag 目录
-#      的 pose_info.yaml 或 CSV 注释头
+#      录制时可标记设备摆放姿态(正放/侧放/倒放),写入 .bag.pose.yaml
+#      或 CSV 注释头
 #      数据统一保存到本目录下的 record/ 目录
 #   2. rosbag 一键播放:
-#      选择 record/ 中的 rosbag 回放 /Skylandx 话题,支持话题选择、
-#      倍速、循环与话题重映射(/Skylandx/bag/*),用于离线验证
+#      选择 record/ 中的 ROS1 .bag 回放 /Skylandx 话题,支持话题选择、
+#      倍速、循环与前缀隔离,用于离线验证
 #   3. 启动驱动:
 #      后台启动 c01_driver,日志见 /tmp/c01_driver_auto.log
 # ============================================================
@@ -23,25 +23,24 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOL_DIR="$SCRIPT_DIR/tool"
 RECORD_DIR="$SCRIPT_DIR/record"
 
-# ---------------- 加载 ROS2 环境 ----------------
-if [ -z "${ROS_DISTRO:-}" ]; then
-    for d in /opt/ros/humble /opt/ros/jazzy /opt/ros/rolling; do
-        if [ -f "$d/setup.bash" ]; then
-            # shellcheck disable=SC1090
-            source "$d/setup.bash"
-            break
-        fi
-    done
+# ---------------- 加载 ROS1 环境 ----------------
+if [ -n "${ROS_DISTRO:-}" ] && [ "$ROS_DISTRO" != "noetic" ]; then
+    echo "[错误] 当前已加载 ROS $ROS_DISTRO,请在新终端只 source ROS Noetic 后重试"
+    exit 1
 fi
-if [ -z "${ROS_DISTRO:-}" ]; then
-    echo "[错误] 未找到 ROS2 环境,请先安装并 source ROS2 的 setup.bash"
+if [ -z "${ROS_DISTRO:-}" ] && [ -f /opt/ros/noetic/setup.bash ]; then
+    # shellcheck disable=SC1090
+    source /opt/ros/noetic/setup.bash
+fi
+if [ "${ROS_DISTRO:-}" != "noetic" ]; then
+    echo "[错误] 未找到 ROS Noetic 环境,请先安装并 source /opt/ros/noetic/setup.bash"
     exit 1
 fi
 # 若工作空间已安装本包,加载本地环境(使 /Skylandx/imu 等话题消息类型可用)
-WS_SETUP="$SCRIPT_DIR/../../install/setup.bash"
+WS_SETUP="$SCRIPT_DIR/../../devel/setup.bash"
 if [ -f "$WS_SETUP" ]; then
     # shellcheck disable=SC1090
-    set +u   # colcon 生成的 setup.bash 内部引用了未绑定变量
+    set +u
     source "$WS_SETUP"
     set -u
 fi
@@ -52,8 +51,8 @@ mkdir -p "$RECORD_DIR"
 stamp() { date +%Y%m%d_%H%M%S; }
 
 check_python_deps() {
-    if ! python3 -c "import numpy, yaml, rclpy" 2>/dev/null; then
-        echo "[错误] 缺少 Python 依赖 numpy / pyyaml / rclpy,请先安装并 source ROS2 环境"
+    if ! python3 -c "import numpy, yaml, rospy, rosbag" 2>/dev/null; then
+        echo "[错误] 缺少 Python 依赖 numpy / pyyaml / rospy / rosbag,请先 source ROS Noetic 环境"
         exit 1
     fi
 }
@@ -64,19 +63,19 @@ DRIVER_LOG="/tmp/c01_driver_auto.log"
 
 driver_is_up() {
     # 以 /Skylandx/lidar 话题作为驱动在线标志
-    timeout 3 ros2 topic list 2>/dev/null | grep -qx "/Skylandx/lidar"
+    timeout 3 rostopic list 2>/dev/null | grep -qx "/Skylandx/lidar"
 }
 
 start_driver() {
     local i pid
     echo "[信息] 未检测到雷达驱动,正在自动启动 c01_driver ..."
-    if ! ros2 pkg prefix c01_driver >/dev/null 2>&1; then
+    if ! rospack find c01_driver >/dev/null 2>&1; then
         echo "[错误] 未找到已安装的 c01_driver 包,请先编译工作空间:"
-        echo "       colcon build --packages-select c01_driver"
+        echo "       catkin_make"
         return 1
     fi
     # 后台拉起驱动,stdin 重定向避免与菜单的 read 抢占输入
-    nohup ros2 launch c01_driver c01_driver.launch.py \
+    nohup roslaunch c01_driver c01_driver.launch \
         > "$DRIVER_LOG" 2>&1 < /dev/null &
     pid=$!
     echo "[信息] 驱动启动中(PID: ${pid}),日志: $DRIVER_LOG"
@@ -118,7 +117,7 @@ start_driver_menu() {
 
 check_imu_topic() {
     local ans
-    if ! timeout 3 ros2 topic list 2>/dev/null | grep -qx "/Skylandx/imu"; then
+    if ! timeout 3 rostopic list 2>/dev/null | grep -qx "/Skylandx/imu"; then
         echo "[警告] 未检测到 /Skylandx/imu 话题,请确认雷达驱动正常输出 IMU 数据"
         read -rp "仍要继续吗? (y/N): " ans
         case "$ans" in
@@ -181,9 +180,9 @@ pose_label_of() {
 }
 
 bag_pose_tag() {
-    # 读取 bag 目录内 pose_info.yaml 的标记,返回 " [z_up 正放]" 或空串
+    # 读取 ROS1 bag 旁边的 .pose.yaml 标记,返回 " [z_up 正放]" 或空串
     local bag="$1" info pose label
-    info="$bag/pose_info.yaml"
+    info="$bag.pose.yaml"
     [ -f "$info" ] || return 0
     pose=$(grep -E "^pose:" "$info" | awk '{print $2}')
     [ -n "$pose" ] || return 0
@@ -224,25 +223,25 @@ do_record_bag() {
         y|Y|yes|YES) pose=$(ask_and_mark_pose) ;;
     esac
     if [ -n "$pose" ]; then
-        out="$RECORD_DIR/${tag}_${pose}_$(stamp)"
+        out="$RECORD_DIR/${tag}_${pose}_$(stamp).bag"
         echo "[信息] 姿态标记: $pose ($(pose_label_of "$pose"))"
     else
-        out="$RECORD_DIR/${tag}_$(stamp)"
+        out="$RECORD_DIR/${tag}_$(stamp).bag"
     fi
     echo "[信息] 开始录制(${minutes} 分钟) -> $out"
     echo "[提示] 时间到后自动结束,请保持雷达供电并静止"
-    # 用 setsid 脱离会话: ros2 bag 为 SPACE 暂停功能会调用 tcsetattr,
+    # 用 setsid 脱离会话: rosbag 的键盘控制会调用终端属性,
     # 在脚本内启动时属于后台进程组,触发 SIGTTOU 被内核停止,导致
     # 卡死零输出、超时后被 SIGKILL 且目录被清理。setsid 后无控制终端,
     # 不再产生 SIGTTOU,录制正常进行。
     # shellcheck disable=SC2086
     setsid timeout --signal=INT --kill-after=15s "${sec}s" \
-        ros2 bag record -o "$out" $topics || true
+        rosbag record -O "$out" $topics || true
     if [ -n "$pose" ]; then
-        # 录制结束后在 bag 目录内写入姿态标记
+        # 录制结束后在 bag 旁边写入姿态标记
         python3 "$TOOL_DIR/mark_bag_pose.py" --bag "$out" --pose "$pose" || true
     fi
-    echo "[完成] rosbag 已保存: $out$(bag_pose_tag "$out")"
+    echo "[完成] ROS1 rosbag 已保存: $out$(bag_pose_tag "$out")"
 }
 
 do_mark_bag_pose() {
@@ -342,15 +341,15 @@ main_menu() {
 collect_bags() {
     BAGS=()
     local f
-    for f in "$RECORD_DIR"/*/; do
-        [ -f "$f/metadata.yaml" ] && BAGS+=("${f%/}")
+    for f in "$RECORD_DIR"/*.bag; do
+        [ -f "$f" ] && BAGS+=("$f")
     done
 }
 
 play_one_bag() {
     local bag="$1"
     local tchoice rchoice rate ans
-    local topic_args=() remap_args=() loop_args=()
+    local topic_args=() prefix_args=() loop_args=()
 
     echo ""
     echo "  播放话题:"
@@ -366,17 +365,11 @@ play_one_bag() {
     if driver_is_up; then
         echo ""
         echo "[警告] 驱动正在运行,同话题播放会与实时数据混杂"
-        echo "  1) 重映射到 /Skylandx/bag/* 播放(推荐:与实时数据并存,互不干扰)"
+        echo "  1) 使用前缀隔离播放(推荐:话题会变为 /Skylandx/bag/Skylandx/*)"
         echo "  2) 原话题播放(会与实时数据混杂,请自行评估)"
         read -rp "  请选择 [1-2](默认 1): " rchoice
         if [[ "$rchoice" != "2" ]]; then
-            # 全部话题:同时重映射;仅 IMU:不重映射点云,反之亦然
-            if [[ "$tchoice" != "3" ]]; then
-                remap_args+=("--remap" "/Skylandx/imu:=/Skylandx/bag/imu")
-            fi
-            if [[ "$tchoice" != "2" ]]; then
-                remap_args+=("--remap" "/Skylandx/lidar:=/Skylandx/bag/lidar")
-            fi
+            prefix_args=("--prefix" "/Skylandx/bag")
         fi
     fi
 
@@ -391,12 +384,12 @@ play_one_bag() {
     echo ""
     echo "[信息] 开始播放: $(basename "$bag") (速率 ${rate}x)"
     echo "[提示] 播放中按 Ctrl+C 可提前结束"
-    # stdin 接 /dev/null:rosbag2 检测到非 tty 自动禁用键盘暂停功能
+    # stdin 接 /dev/null,避免后台菜单进程被 rosbag 的终端控制阻塞
     # (SPACE 暂停的 tcsetattr 在脚本后台进程组会触发 SIGTTOU 卡死),
     # 同时 Ctrl+C 仍可正常终止播放
     # shellcheck disable=SC2086
-    ros2 bag play "$bag" --rate "$rate" \
-        "${loop_args[@]}" "${topic_args[@]}" "${remap_args[@]}" < /dev/null
+    rosbag play "$bag" --rate "$rate" \
+        "${loop_args[@]}" "${topic_args[@]}" "${prefix_args[@]}" < /dev/null
     echo "[完成] 播放结束: $(basename "$bag")"
 }
 
@@ -410,11 +403,11 @@ play_menu() {
     fi
     while true; do
         echo ""
-        echo "============== rosbag 一键播放(离线回放) =============="
-        echo "[说明] 回放已录制 rosbag 中的 /Skylandx 话题,用于离线验证:"
+        echo "============== ROS1 rosbag 一键播放(离线回放) =============="
+        echo "[说明] 回放已录制 ROS1 bag 中的 /Skylandx 话题,用于离线验证:"
         echo "       查看点云/IMU 数据、测试下游算法等"
-        echo "[提示] 驱动运行时默认重映射到 /Skylandx/bag/*,可在另一终端用"
-        echo "       ros2 topic echo /Skylandx/bag/imu 查看回放数据"
+        echo "[提示] 驱动运行时可使用前缀隔离回放,话题为"
+        echo "       /Skylandx/bag/Skylandx/imu 和 /Skylandx/bag/Skylandx/lidar"
         local i=1 f
         for f in "${BAGS[@]}"; do
             echo "  $i) $(basename "$f")$(bag_pose_tag "$f")"
