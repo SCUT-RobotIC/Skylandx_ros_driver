@@ -1,11 +1,11 @@
 <launch>
   <!-- SkylandX C01/D03 LiDAR driver (ROS 1 Noetic) -->
   <arg name="host_ip" default="192.168.100.150"/>
-  <arg name="lidar_topic" default="/Skylandx/lidar"/>
-  <arg name="imu_topic" default="/Skylandx/imu"/>
+  <arg name="lidar_topic" default="/skylandx/lidar"/>
+  <arg name="imu_topic" default="/skylandx/imu"/>
 
-  <node pkg="Skylandx_ros_driver" type="skylandx_ros_driver_node" name="skylandx_ros_driver" output="screen">
-    <rosparam command="load" file="$(find Skylandx_ros_driver)/config/param.yaml"/>
+  <node pkg="skylandx_ros_driver" type="skylandx_ros_driver_node" name="skylandx_ros_driver" output="screen">
+    <rosparam command="load" file="$(find skylandx_ros_driver)/config/param.yaml"/>
     <param name="host_ip" value="$(arg host_ip)"/>
     <param name="lidar_topic" value="$(arg lidar_topic)"/>
     <param name="imu_topic" value="$(arg imu_topic)"/>

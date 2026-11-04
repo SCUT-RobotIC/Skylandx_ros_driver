@@ -135,12 +135,12 @@ namespace skylandx_ros_driver {
     }
 
     SkylandxDriverNode::SkylandxDriverNode(const rclcpp::NodeOptions &options)
-        : Node("skylandx_ros_driver_node", options) {
+        : Node("skylandx_ros_driver", options) {
         // 显式给出默认值:Foxy 的 declare_parameter 在此场景下更稳妥,
         // 且未加载 yaml 时也能直接启动
-        std::string lidar_topic = declare_parameter<std::string>("lidar_topic", "/Skylandx/lidar");
+        std::string lidar_topic = declare_parameter<std::string>("lidar_topic", "/skylandx/lidar");
         std::string lidar_frame = declare_parameter<std::string>("lidar_frame", "skylandx_frame");
-        std::string imu_topic = declare_parameter<std::string>("imu_topic", "/Skylandx/imu");
+        std::string imu_topic = declare_parameter<std::string>("imu_topic", "/skylandx/imu");
         std::string imu_frame = declare_parameter<std::string>("imu_frame", "imu_frame");
         std::string host_ip = declare_parameter<std::string>("host_ip", "192.168.100.150");
         double lidar_publish_time_interval = declare_parameter<double>("lidar_publish_time_interval", 0.1);
