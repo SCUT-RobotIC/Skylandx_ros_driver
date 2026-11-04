@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(c01_driver)
+project(Skylandx_ros_driver)
 
 ## C++17: ROS 2 Foxy (Ubuntu 20.04, GCC 9) 与 ROS 1 Noetic 均可编译
 set(CMAKE_CXX_STANDARD 17)
@@ -50,8 +50,8 @@ ament_auto_find_build_dependencies()
 file(GLOB_RECURSE SOURCE src/*.cpp)
 ament_auto_add_library(${PROJECT_NAME} SHARED ${SOURCE})
 rclcpp_components_register_node(${PROJECT_NAME}
-    PLUGIN c01_driver::C01DriverNode
-    EXECUTABLE ${PROJECT_NAME}_node
+    PLUGIN skylandx_ros_driver::SkylandxDriverNode
+    EXECUTABLE skylandx_ros_driver_node
 )
 
 #############

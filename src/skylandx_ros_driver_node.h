@@ -1,5 +1,5 @@
-/**
- * This file is part of C01 driver.
+﻿/**
+ * This file is part of Skylandx driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "c01_driver.h"
+#include "skylandx_ros_driver.h"
 #include <mutex>
 #include <rclcpp/publisher.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -15,7 +15,7 @@
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <unordered_map>
 
-namespace c01_driver {
+namespace skylandx_ros_driver {
 
     class LidarPublisher {
     private:
@@ -47,12 +47,12 @@ namespace c01_driver {
         void publish_imu(const std::string &frame_id) const;
     };
 
-    class C01DriverNode : public rclcpp::Node {
+    class SkylandxDriverNode : public rclcpp::Node {
     private:
         asio::io_context io_context;
         std::mutex mutex;
         std::thread io_thread;
-        std::unique_ptr<c01_driver::C01Driver> c01_driver;
+        std::unique_ptr<skylandx_ros_driver::SkylandxDriver> driver;
         LidarPublisher lidar_publisher;
         std::unordered_map<asio::ip::address, LidarPublisher, IpAddressHasher> muti_lidar_publisher;
         std::vector<std::pair<asio::ip::address, LidarPublisher *>> muti_lidar_publisher_temp;
@@ -60,9 +60,9 @@ namespace c01_driver {
         rclcpp::TimerBase::SharedPtr publish_imu_timer;
 
     public:
-        explicit C01DriverNode(const rclcpp::NodeOptions &options);
+        explicit SkylandxDriverNode(const rclcpp::NodeOptions &options);
 
-        ~C01DriverNode();
+        ~SkylandxDriverNode();
     };
 
-}// namespace c01_driver
+}// namespace skylandx_ros_driver

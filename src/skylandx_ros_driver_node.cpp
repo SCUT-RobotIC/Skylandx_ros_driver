@@ -1,13 +1,13 @@
-/**
- * This file is part of C01 driver.
+﻿/**
+ * This file is part of Skylandx driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
  */
 
-#include "c01_driver_node.h"
+#include "skylandx_ros_driver_node.h"
 
-namespace c01_driver {
+namespace skylandx_ros_driver {
 
     void LidarPublisher::make_sure_init(rclcpp::Node &node, const std::string &lidar_topic, const std::string &imu_topic) {
         if (!is_init) {
@@ -134,12 +134,12 @@ namespace c01_driver {
         }
     }
 
-    C01DriverNode::C01DriverNode(const rclcpp::NodeOptions &options)
-        : Node("c01_driver_node", options) {
+    SkylandxDriverNode::SkylandxDriverNode(const rclcpp::NodeOptions &options)
+        : Node("skylandx_ros_driver_node", options) {
         // 显式给出默认值:Foxy 的 declare_parameter 在此场景下更稳妥,
         // 且未加载 yaml 时也能直接启动
         std::string lidar_topic = declare_parameter<std::string>("lidar_topic", "/Skylandx/lidar");
-        std::string lidar_frame = declare_parameter<std::string>("lidar_frame", "c01_frame");
+        std::string lidar_frame = declare_parameter<std::string>("lidar_frame", "skylandx_frame");
         std::string imu_topic = declare_parameter<std::string>("imu_topic", "/Skylandx/imu");
         std::string imu_frame = declare_parameter<std::string>("imu_frame", "imu_frame");
         std::string host_ip = declare_parameter<std::string>("host_ip", "192.168.100.150");
@@ -148,7 +148,7 @@ namespace c01_driver {
         if (!is_topic_name_with_lidar_ip) {
             lidar_publisher.make_sure_init(*this, lidar_topic, imu_topic);
         }
-        c01_driver = std::make_unique<c01_driver::C01Driver>(
+        driver = std::make_unique<skylandx_ros_driver::SkylandxDriver>(
                 io_context,
                 asio::ip::make_address(host_ip),
                 // 点云回调:按雷达 IP 分发到对应发布器(单雷达模式固定用 lidar_publisher)
@@ -228,18 +228,18 @@ namespace c01_driver {
         });
     }
 
-    C01DriverNode::~C01DriverNode() {
-        if (c01_driver) {
-            c01_driver->stop();
+    SkylandxDriverNode::~SkylandxDriverNode() {
+        if (driver) {
+            driver->stop();
         }
         io_thread.join();
     }
 
-}// namespace c01_driver
+}// namespace skylandx_ros_driver
 
 #include "rclcpp_components/register_node_macro.hpp"
 
 // Register the component with class_loader.
 // This acts as a sort of entry point, allowing the component to be discoverable when its library
 // is being loaded into a running process.
-RCLCPP_COMPONENTS_REGISTER_NODE(c01_driver::C01DriverNode)
+RCLCPP_COMPONENTS_REGISTER_NODE(skylandx_ros_driver::SkylandxDriverNode)

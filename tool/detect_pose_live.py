@@ -27,7 +27,7 @@ import pose_utils  # noqa: E402
 
 class PoseDetector(Node):
     def __init__(self, imu_topic, seconds):
-        super().__init__("c01_pose_detector")
+        super().__init__("skylandx_pose_detector")
         self.seconds = seconds
         self.acc_buffer = []
         self.finished = False

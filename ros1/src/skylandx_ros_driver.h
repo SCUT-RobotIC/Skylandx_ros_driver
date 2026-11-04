@@ -1,5 +1,5 @@
 /**
- * This file is part of C01 driver.
+ * This file is part of Skylandx driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
@@ -15,7 +15,7 @@
 #include <functional>
 #include <vector>
 
-namespace c01_driver {
+namespace skylandx_ros_driver {
 
     /// 单个雷达点(已转换为 SI 单位:米/反射率 0-255)
     struct Point {
@@ -45,7 +45,7 @@ namespace c01_driver {
     /// 只依赖 standalone asio 的**回调式**异步接口(不用协程),
     /// 因此 C++17 + Ubuntu 20.04 自带的 asio 1.12 即可编译,
     /// ROS 1 Noetic 与 ROS 2 Foxy 共用同一份实现。
-    class C01Driver {
+    class SkylandxDriver {
     public:
         using PointCloudCallback = std::function<void(const asio::ip::address &lidar_ip, const std::vector<Point> &points)>;
         using ImuCallback = std::function<void(const asio::ip::address &lidar_ip, const ImuMsg &imu_msg)>;
@@ -74,14 +74,14 @@ namespace c01_driver {
         void handle_imu(const asio::error_code &error_code, std::size_t bytes_transferred);
 
     public:
-        C01Driver(asio::io_context &io_context,
+        SkylandxDriver(asio::io_context &io_context,
                   const asio::ip::address &host_ip,
                   PointCloudCallback on_receive_pointcloud,
                   ImuCallback on_receive_imu);
 
-        ~C01Driver();
+        ~SkylandxDriver();
 
         void stop();
     };
 
-}// namespace c01_driver
+}// namespace skylandx_ros_driver

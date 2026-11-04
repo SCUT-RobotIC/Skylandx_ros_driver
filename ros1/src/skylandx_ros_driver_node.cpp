@@ -1,10 +1,10 @@
-/**
- * This file is part of C01 driver.
+﻿/**
+ * This file is part of Skylandx driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
  *
- * ROS 1 (Noetic) 节点实现。UDP 协议解析与 ROS 2 版本共用同一份 c01_driver.cpp,
+ * ROS 1 (Noetic) 节点实现。UDP 协议解析与 ROS 2 版本共用同一份 skylandx_ros_driver.cpp,
  * 差异仅在于话题发布、参数读取和定时器 API。
  */
 
@@ -22,9 +22,9 @@
 #include <sensor_msgs/PointCloud2.h>
 #include <sensor_msgs/PointField.h>
 
-#include "c01_driver.h"
+#include "skylandx_ros_driver.h"
 
-namespace c01_driver {
+namespace skylandx_ros_driver {
 
     /// 管理单台雷达的发布器与待发布缓存
     class LidarPublisher {
@@ -164,14 +164,14 @@ namespace c01_driver {
         }
     };
 
-    class C01DriverNode {
+    class SkylandxDriverNode {
     private:
         ros::NodeHandle node;
         ros::NodeHandle private_node;
         asio::io_context io_context;
         std::mutex mutex;
         std::thread io_thread;
-        std::unique_ptr<c01_driver::C01Driver> c01_driver;
+        std::unique_ptr<skylandx_ros_driver::SkylandxDriver> driver;
         LidarPublisher lidar_publisher;
         std::unordered_map<asio::ip::address, LidarPublisher, IpAddressHasher> muti_lidar_publisher;
         std::vector<std::pair<asio::ip::address, LidarPublisher *>> muti_lidar_publisher_temp;
@@ -179,7 +179,7 @@ namespace c01_driver {
         ros::Timer publish_imu_timer;
 
     public:
-        C01DriverNode() : node(), private_node("~") {
+        SkylandxDriverNode() : node(), private_node("~") {
             std::string lidar_topic;
             std::string lidar_frame;
             std::string imu_topic;
@@ -189,7 +189,7 @@ namespace c01_driver {
             bool is_topic_name_with_lidar_ip = false;
 
             private_node.param<std::string>("lidar_topic", lidar_topic, "/Skylandx/lidar");
-            private_node.param<std::string>("lidar_frame", lidar_frame, "c01_frame");
+            private_node.param<std::string>("lidar_frame", lidar_frame, "skylandx_frame");
             private_node.param<std::string>("imu_topic", imu_topic, "/Skylandx/imu");
             private_node.param<std::string>("imu_frame", imu_frame, "imu_frame");
             private_node.param<std::string>("host_ip", host_ip, "192.168.100.150");
@@ -199,7 +199,7 @@ namespace c01_driver {
             if (!is_topic_name_with_lidar_ip) {
                 lidar_publisher.make_sure_init(node, lidar_topic, imu_topic);
             }
-            c01_driver = std::make_unique<c01_driver::C01Driver>(
+            driver = std::make_unique<skylandx_ros_driver::SkylandxDriver>(
                     io_context,
                     asio::ip::make_address(host_ip),
                     // 点云回调:按雷达 IP 分发到对应发布器(单雷达模式固定用 lidar_publisher)
@@ -284,13 +284,13 @@ namespace c01_driver {
             io_thread = std::thread([this]() {
                 io_context.run();
             });
-            ROS_INFO("c01_driver (ROS 1) started, host_ip=%s, lidar_topic=%s, imu_topic=%s",
+            ROS_INFO("skylandx_ros_driver (ROS 1) started, host_ip=%s, lidar_topic=%s, imu_topic=%s",
                      host_ip.c_str(), lidar_topic.c_str(), imu_topic.c_str());
         }
 
-        ~C01DriverNode() {
-            if (c01_driver) {
-                c01_driver->stop();
+        ~SkylandxDriverNode() {
+            if (driver) {
+                driver->stop();
             }
             io_context.stop();
             if (io_thread.joinable()) {
@@ -299,11 +299,11 @@ namespace c01_driver {
         }
     };
 
-}// namespace c01_driver
+}// namespace skylandx_ros_driver
 
 int main(int argc, char **argv) {
-    ros::init(argc, argv, "c01_driver");
-    c01_driver::C01DriverNode node;
+    ros::init(argc, argv, "skylandx_ros_driver");
+    skylandx_ros_driver::SkylandxDriverNode node;
     ros::spin();
     return 0;
 }

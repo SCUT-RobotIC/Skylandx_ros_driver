@@ -1,7 +1,7 @@
 /**:
     ros__parameters:
         lidar_topic: /Skylandx/lidar
-        lidar_frame: c01_frame
+        lidar_frame: skylandx_frame
         imu_topic: /Skylandx/imu
         imu_frame: imu_frame
         lidar_publish_time_interval: 0.1
