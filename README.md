@@ -13,7 +13,9 @@ SkylandX C01 / D03 Driver is a lightweight driver package for the SkylandX C01 a
   * Standard `sensor_msgs/PointCloud2` output at 10 Hz and `sensor_msgs/Imu` output at about 200 Hz.
   * Interactive recording and playback tool (`record_tool.sh`) for IMU CSV and rosbag files.
 
-## Supported models
+## Compatible LiDAR models
+
+> The model only affects hardware specs, dimensions and the IMU offset. It never affects topic, node or service naming — the public interface always uses `skylandx`.
 
 | Model | FOV (H × V) | Range | Point rate (dual / single) | Frame rate | Size | Weight |
 | ----- | ----------- | ----- | -------------------------- | ---------- | ---- | ------ |
@@ -169,6 +171,8 @@ Parameter names are identical to the ROS 2 version (see 5.1). The only differenc
 
 ## 4. Published topics
 
+> The public interface is model-agnostic: topics and node names always use the `skylandx` namespace and never contain `C01` / `D03`. The driver provides no services.
+
 | Topic              | Type                          | Rate     | Description                                        |
 | ------------------ | ----------------------------- | -------- | -------------------------------------------------- |
 | `/Skylandx/lidar`  | `sensor_msgs/PointCloud2`     | 10 Hz    | Point cloud; fields x/y/z/intensity/timestamp      |
@@ -246,8 +250,8 @@ To connect more than one LiDAR to the same host:
 `record_tool.sh` is an interactive tool that covers recording and playback. It starts the driver automatically when needed.
 
 > **`record_tool.sh` currently supports ROS 2 only** (it depends on `rclpy` and `ros2 bag`).
-> On ROS 1, use `rosbag record -O c01.bag /Skylandx/lidar /Skylandx/imu` and
-> `rosbag play c01.bag` instead.
+> On ROS 1, use `rosbag record -O skylandx.bag /Skylandx/lidar /Skylandx/imu` and
+> `rosbag play skylandx.bag` instead.
 
 ```shell
 cd ~/ws/src/Skylandx_ros_driver
