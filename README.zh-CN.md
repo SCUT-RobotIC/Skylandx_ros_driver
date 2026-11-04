@@ -87,14 +87,14 @@ git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/Skyla
 
   **注意:**
 
-  ROS 2 包位于仓库根目录,包名仍为 `c01_driver`,仓库名为 `Skylandx_ros_driver`。请务必将源码克隆到 `[工作空间]/src/` 目录下(如上所示),否则 colcon 将无法找到该包。
+  ROS 2 包位于仓库根目录,包名与仓库名相同(`Skylandx_ros_driver`)。请务必将源码克隆到 `[工作空间]/src/` 目录下(如上所示),否则 colcon 将无法找到该包。
 
 ### 2.2 编译
 
 ```shell
 cd ~/ws
 source /opt/ros/foxy/setup.bash
-colcon build --packages-select c01_driver --symlink-install
+colcon build --packages-select Skylandx_ros_driver --symlink-install
 ```
 
   **注意:**
@@ -108,13 +108,13 @@ colcon build --packages-select c01_driver --symlink-install
 
 ```shell
 source ~/ws/install/setup.bash
-ros2 launch c01_driver c01_driver.launch.py
+ros2 launch Skylandx_ros_driver skylandx_ros_driver.launch.py
 ```
 
 或直接指定参数文件运行节点:
 
 ```shell
-ros2 run c01_driver c01_driver_node --ros-args \
+ros2 run Skylandx_ros_driver skylandx_ros_driver_node --ros-args \
   --params-file ~/ws/src/Skylandx_ros_driver/config/param.yaml
 ```
 
@@ -122,7 +122,7 @@ ros2 run c01_driver c01_driver_node --ros-args \
 
 ### 3.1 目录说明
 
-ROS 1 包位于仓库的 `ros1/` 子目录，包名同样为 `c01_driver`。它与 ROS 2 版本**共用同一套 UDP 协议实现**（`c01_driver.cpp` / `c01_driver.h`），只有节点层（话题发布、参数读取、定时器）用 roscpp 重写。
+ROS 1 包位于仓库的 `ros1/` 子目录，包名同样为 `Skylandx_ros_driver`。它与 ROS 2 版本**共用同一套 UDP 协议实现**（`skylandx_ros_driver.cpp` / `skylandx_ros_driver.h`），只有节点层（话题发布、参数读取、定时器）用 roscpp 重写。
 
 由于 catkin 不支持“混合工作空间”（同一 `src/` 下同时存在 catkin 包与 ament 包会直接报错
 *“This workspace contains non-catkin packages…”*），**不要把整个仓库直接放进 catkin 工作空间的 `src/`**，只放 `ros1/` 目录即可。
@@ -135,8 +135,8 @@ git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/Skylandx_ros
 
 # 2) 只把 ros1 子目录链接（或复制）进 catkin 工作空间
 mkdir -p ~/catkin_ws/src
-ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
-#   也可以直接复制：cp -r ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
+ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
+#   也可以直接复制：cp -r ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
 
 # 3) 编译
 cd ~/catkin_ws
@@ -144,13 +144,13 @@ source /opt/ros/noetic/setup.bash
 catkin_make
 ```
 
-`ros1/` 是自包含的 catkin 包（内含一份与 ROS 2 版本一致的 `c01_driver.cpp` / `c01_driver.h`），因此也可以单独复制到其他机器使用。
+`ros1/` 是自包含的 catkin 包（内含一份与 ROS 2 版本一致的 `skylandx_ros_driver.cpp` / `skylandx_ros_driver.h`），因此也可以单独复制到其他机器使用。
 
 ### 3.3 运行
 
 ```shell
 source ~/catkin_ws/devel/setup.bash
-roslaunch c01_driver c01_driver.launch host_ip:=192.168.100.150
+roslaunch Skylandx_ros_driver skylandx_ros_driver.launch host_ip:=192.168.100.150
 ```
 
 `launch` 文件会把 `ros1/config/param.yaml` 加载到节点的私有命名空间，并用 `host_ip` / `lidar_topic` / `imu_topic` 三个 arg 覆盖其中对应项。
@@ -158,7 +158,7 @@ roslaunch c01_driver c01_driver.launch host_ip:=192.168.100.150
 也可以直接用 `rosrun` 传私有参数：
 
 ```shell
-rosrun c01_driver c01_driver_node _host_ip:=192.168.100.150 _lidar_topic:=/Skylandx/lidar
+rosrun Skylandx_ros_driver skylandx_ros_driver_node _host_ip:=192.168.100.150 _lidar_topic:=/Skylandx/lidar
 ```
 
 ### 3.4 ROS 1 参数差异
@@ -207,7 +207,7 @@ float64 timestamp  # 点时间戳,单位:s
 | 参数                          | 说明                                                   | 默认值               |
 | ----------------------------- | ------------------------------------------------------ | -------------------- |
 | `lidar_topic`                 | 点云话题名                                             | `/Skylandx/lidar`    |
-| `lidar_frame`                 | 点云坐标系                                             | `c01_frame`          |
+| `lidar_frame`                 | 点云坐标系                                             | `skylandx_frame`          |
 | `imu_topic`                   | IMU 话题名                                             | `/Skylandx/imu`      |
 | `imu_frame`                   | IMU 坐标系                                             | `imu_frame`          |
 | `lidar_publish_time_interval` | 点云发布周期,单位:s                                   | `0.1`                |
@@ -268,7 +268,7 @@ cd ~/ws/src/Skylandx_ros_driver
 
 ### 6.2 数据录制
 
-进入录制菜单时自动检测雷达驱动,未运行则自动拉起(日志见 `/tmp/c01_driver_auto.log`)。支持:
+进入录制菜单时自动检测雷达驱动,未运行则自动拉起(日志见 `/tmp/skylandx_ros_driver_auto.log`)。支持:
 
   * **仅 IMU** → CSV 文件,自动识别姿态并写入文件头;
   * **仅点云** → rosbag;
@@ -296,7 +296,7 @@ cd ~/ws/src/Skylandx_ros_driver
 
 ### 7.1 RViz 中没有点云显示
 
-检查 RViz "Global Options" 面板中的 "Fixed Frame" 是否设置为 `c01_frame`(或 `lidar_frame` 的值),并确认已添加订阅 `/Skylandx/lidar` 的 `PointCloud2` 显示项。
+检查 RViz "Global Options" 面板中的 "Fixed Frame" 是否设置为 `skylandx_frame`(或 `lidar_frame` 的值),并确认已添加订阅 `/Skylandx/lidar` 的 `PointCloud2` 显示项。
 
 ### 7.2 收不到雷达数据
 
@@ -321,7 +321,7 @@ cd ~/ws/src/Skylandx_ros_driver
 catkin 不支持混合工作空间。说明整个仓库（含根目录的 ROS 2 ament 包）被放进了 `catkin_ws/src`。请只把 `ros1/` 目录放进 catkin 工作空间：
 
 ```shell
-ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
+ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
 ```
 
 ### 7.7 ROS 1 下节点启动即退出 / 报 `bind: Cannot assign requested address`
@@ -352,18 +352,18 @@ Skylandx_ros_driver/
 ├── config/
 │   └── param.yaml              # ROS 2 驱动参数
 ├── launch/
-│   └── c01_driver.launch.py    # ROS 2 launch 文件
+│   └── skylandx_ros_driver.launch.py    # ROS 2 launch 文件
 ├── src/
-│   ├── c01_driver.cpp/.h       # UDP 通信与协议解析(两个版本共用同一套实现)
-│   └── c01_driver_node.cpp/.h  # ROS 2 节点与数据发布
+│   ├── skylandx_ros_driver.cpp/.h       # UDP 通信与协议解析(两个版本共用同一套实现)
+│   └── skylandx_ros_driver_node.cpp/.h  # ROS 2 节点与数据发布
 ├── ros1/                       # ROS 1 (catkin) 包,自包含
 │   ├── CMakeLists.txt
 │   ├── package.xml
 │   ├── config/param.yaml       # ROS 1 驱动参数
-│   ├── launch/c01_driver.launch
+│   ├── launch/skylandx_ros_driver.launch
 │   └── src/
-│       ├── c01_driver.cpp/.h   # 与上面一致的 UDP 实现副本
-│       └── c01_driver_node.cpp # ROS 1 节点
+│       ├── skylandx_ros_driver.cpp/.h   # 与上面一致的 UDP 实现副本
+│       └── skylandx_ros_driver_node.cpp # ROS 1 节点
 └── tool/                       # 录制 / 回放辅助 Python 脚本
 ```
 

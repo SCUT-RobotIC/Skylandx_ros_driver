@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>c01_driver</name>
+  <name>Skylandx_ros_driver</name>
   <version>1.0.0</version>
   <description>ROS 2 driver for SkylandX C01 and D03 LiDARs</description>
   <maintainer email="147704638+GZ89mid@users.noreply.github.com">SCUT-RobotIC</maintainer>

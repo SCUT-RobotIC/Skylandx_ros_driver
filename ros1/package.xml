@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <package format="2">
-  <name>c01_driver</name>
+  <name>Skylandx_ros_driver</name>
   <version>1.0.0</version>
   <description>ROS 1 driver for SkylandX C01 and D03 LiDARs</description>
   <maintainer email="147704638+GZ89mid@users.noreply.github.com">SCUT-RobotIC</maintainer>

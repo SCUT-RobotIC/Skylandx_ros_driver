@@ -46,7 +46,7 @@ class ImuCsvRecorder(Node):
 
     def __init__(self, imu_topic, duration_min, output, discard_sec=0.5,
                  detect_sec=3.0):
-        super().__init__("c01_imu_csv_recorder")
+        super().__init__("skylandx_imu_csv_recorder")
         self.duration_sec = duration_min * 60.0
         self.discard_sec = discard_sec
         self.detect_sec = detect_sec

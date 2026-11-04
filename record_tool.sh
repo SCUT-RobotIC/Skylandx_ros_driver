@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 # ============================================================
 # SkylandX C01/D03 雷达数据录制与回放工具
 #
@@ -15,7 +15,7 @@
 #      选择 record/ 中的 rosbag 回放 /Skylandx 话题,支持话题选择、
 #      倍速、循环与话题重映射(/Skylandx/bag/*),用于离线验证
 #   3. 启动驱动:
-#      后台启动 c01_driver,日志见 /tmp/c01_driver_auto.log
+#      后台启动 Skylandx_ros_driver,日志见 /tmp/skylandx_ros_driver_auto.log
 # ============================================================
 set -u
 
@@ -60,7 +60,7 @@ check_python_deps() {
 
 # ---------------- 驱动检测与自动启动 ----------------
 # 自动启动的驱动日志(便于排查问题)
-DRIVER_LOG="/tmp/c01_driver_auto.log"
+DRIVER_LOG="/tmp/skylandx_ros_driver_auto.log"
 
 driver_is_up() {
     # 以 /Skylandx/lidar 话题作为驱动在线标志
@@ -69,14 +69,14 @@ driver_is_up() {
 
 start_driver() {
     local i pid
-    echo "[信息] 未检测到雷达驱动,正在自动启动 c01_driver ..."
-    if ! ros2 pkg prefix c01_driver >/dev/null 2>&1; then
-        echo "[错误] 未找到已安装的 c01_driver 包,请先编译工作空间:"
-        echo "       colcon build --packages-select c01_driver"
+    echo "[信息] 未检测到雷达驱动,正在自动启动 Skylandx_ros_driver ..."
+    if ! ros2 pkg prefix Skylandx_ros_driver >/dev/null 2>&1; then
+        echo "[错误] 未找到已安装的 Skylandx_ros_driver 包,请先编译工作空间:"
+        echo "       colcon build --packages-select Skylandx_ros_driver"
         return 1
     fi
     # 后台拉起驱动,stdin 重定向避免与菜单的 read 抢占输入
-    nohup ros2 launch c01_driver c01_driver.launch.py \
+    nohup ros2 launch Skylandx_ros_driver skylandx_ros_driver.launch.py \
         > "$DRIVER_LOG" 2>&1 < /dev/null &
     pid=$!
     echo "[信息] 驱动启动中(PID: ${pid}),日志: $DRIVER_LOG"
@@ -107,7 +107,7 @@ start_driver_menu() {
         read -rp "是否重启驱动? (y/N): " ans
         case "$ans" in
             y|Y|yes|YES)
-                pkill -f c01_driver_node 2>/dev/null
+                pkill -f skylandx_ros_driver_node 2>/dev/null
                 sleep 1
                 ;;
             *) return 0 ;;

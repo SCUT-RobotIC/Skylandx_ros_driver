@@ -5,15 +5,15 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    c01_driver_node = Node(
-        package="c01_driver",
-        executable="c01_driver_node",
-        name="c01_driver",
+    skylandx_ros_driver_node = Node(
+        package="Skylandx_ros_driver",
+        executable="skylandx_ros_driver_node",
+        name="skylandx_ros_driver",
         output="screen",
         parameters=[
             PathJoinSubstitution(
                 [
-                    FindPackageShare("c01_driver"),
+                    FindPackageShare("Skylandx_ros_driver"),
                     "config",
                     "param.yaml",
                 ]
@@ -21,4 +21,4 @@ def generate_launch_description():
         ],
     )
 
-    return LaunchDescription([c01_driver_node])
+    return LaunchDescription([skylandx_ros_driver_node])
