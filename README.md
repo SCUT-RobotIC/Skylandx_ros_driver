@@ -331,6 +331,18 @@ ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
 
 `host_ip` must be an address that actually exists on the host and is on the same subnet as the LiDAR. Binding the UDP sockets fails when it is set to `127.0.0.1` or to an address the machine does not own. Check `ip addr`, then update `ros1/config/param.yaml` or pass `roslaunch ... host_ip:=...`.
 
+### 7.8 ROS 2 binary fails with `undefined symbol ... class_loader` on a machine that also has Noetic
+
+The problem is the **build shell**, not the driver. If Noetic is sourced in the terminal where the Foxy workspace is built, colcon records `/opt/ros/noetic` as a chained prefix inside `install/setup.bash`. At runtime ROS 1's `libclass_loader.so` is then loaded first; it lacks the ROS 2 `ClassLoader::getLibraryPath` symbol, so the node aborts at startup.
+
+Fix: open a fresh terminal, source only `/opt/ros/foxy/setup.bash`, then `rm -rf build install && colcon build`. Verify with:
+
+```shell
+grep noetic install/setup.bash   # must print nothing
+```
+
+The same applies to `catkin_make` for ROS 1: build it in a Noetic-only shell.
+
 ## Appendix: package layout
 
 ```text

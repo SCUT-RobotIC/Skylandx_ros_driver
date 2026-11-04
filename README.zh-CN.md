@@ -328,6 +328,18 @@ ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
 
 `host_ip` 必须是本机真实存在、且与雷达同网卡的 IP；填成 `127.0.0.1` 或未配置的地址时，UDP socket 绑定会失败。用 `ip addr` 确认网卡地址后再修改 `ros1/config/param.yaml` 或 `roslaunch ... host_ip:=...`。
 
+### 7.8 同时装了 Noetic 的机器上，ROS 2 版本运行时报 `undefined symbol ... class_loader`
+
+原因不在驱动，而在**构建时的终端环境**：如果编译 Foxy 版本的终端里还 source 着 Noetic，colcon 会把 `/opt/ros/noetic` 作为 chained prefix 写进 `install/setup.bash`。运行时 ROS 1 的 `libclass_loader.so` 会先被加载，而它没有 ROS 2 需要的 `ClassLoader::getLibraryPath`，于是启动即报符号错误。
+
+解决：新开一个终端，只 `source /opt/ros/foxy/setup.bash` 后重新 `colcon build`（可先 `rm -rf build install`）。检查方法：
+
+```shell
+grep noetic install/setup.bash   # 应该没有任何输出
+```
+
+同理，ROS 1 的 `catkin_make` 也应在只 source Noetic 的终端里进行。
+
 ## 附录：目录结构
 
 ```text
