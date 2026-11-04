@@ -1,5 +1,5 @@
 /**
- * This file is part of Skylandx driver.
+ * This file is part of SkylandX driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
@@ -14,10 +14,10 @@
 namespace skylandx_ros_driver {
 
     enum DataType : std::uint8_t {
-        kSkylandxLidarImuData = 0,
-        kSkylandxLidarCartesianCoordinateHighData = 0x01,
-        kSkylandxLidarCartesianCoordinateLowData = 0x02,
-        kSkylandxLidarSphericalCoordinateData = 0x03
+        kLidarImuData = 0,
+        kLidarCartesianCoordinateHighData = 0x01,
+        kLidarCartesianCoordinateLowData = 0x02,
+        kLidarSphericalCoordinateData = 0x03
     };
 
     enum TimestampType : std::uint8_t {
@@ -124,7 +124,7 @@ namespace skylandx_ros_driver {
         return static_cast<double>(header.timestamp) * 1e-9;
     }
 
-    SkylandxDriver::SkylandxDriver(asio::io_context &io_context,
+    skylandx_driver::skylandx_driver(asio::io_context &io_context,
                          const asio::ip::address &host_ip,
                          PointCloudCallback on_receive_pointcloud,
                          ImuCallback on_receive_imu)
@@ -144,11 +144,11 @@ namespace skylandx_ros_driver {
         do_receive_imu();
     }
 
-    SkylandxDriver::~SkylandxDriver() {
+    skylandx_driver::~skylandx_driver() {
         stop();
     }
 
-    void SkylandxDriver::stop() {
+    void skylandx_driver::stop() {
         if (!is_running.exchange(false, std::memory_order_relaxed)) {
             return;
         }
@@ -157,7 +157,7 @@ namespace skylandx_ros_driver {
         receive_imu_socket.close(error_code);
     }
 
-    void SkylandxDriver::do_receive_pointcloud() {
+    void skylandx_driver::do_receive_pointcloud() {
         receive_pointcloud_socket.async_receive_from(
                 asio::buffer(pointcloud_buffer, pointcloud_buffer.size()),
                 pointcloud_sender,
@@ -166,7 +166,7 @@ namespace skylandx_ros_driver {
                 });
     }
 
-    void SkylandxDriver::do_receive_imu() {
+    void skylandx_driver::do_receive_imu() {
         receive_imu_socket.async_receive_from(
                 asio::buffer(imu_buffer, imu_buffer.size()),
                 imu_sender,
@@ -175,7 +175,7 @@ namespace skylandx_ros_driver {
                 });
     }
 
-    void SkylandxDriver::handle_pointcloud(const asio::error_code &error_code, std::size_t bytes_transferred) {
+    void skylandx_driver::handle_pointcloud(const asio::error_code &error_code, std::size_t bytes_transferred) {
         if (!is_running.load(std::memory_order_relaxed)) {
             return;
         }
@@ -194,11 +194,11 @@ namespace skylandx_ros_driver {
             const double header_timestamp = get_header_timestamp(header);
             const std::size_t point_size = [&header]() -> std::size_t {
                 switch (header.data_type) {
-                    case DataType::kSkylandxLidarCartesianCoordinateHighData:
+                    case DataType::kLidarCartesianCoordinateHighData:
                         return sizeof(CartesianHighPoint);
-                    case DataType::kSkylandxLidarCartesianCoordinateLowData:
+                    case DataType::kLidarCartesianCoordinateLowData:
                         return sizeof(CartesianLowPoint);
-                    case DataType::kSkylandxLidarSphericalCoordinateData:
+                    case DataType::kLidarSphericalCoordinateData:
                         return sizeof(SphericalPoint);
                     default:
                         return 0;
@@ -210,7 +210,7 @@ namespace skylandx_ros_driver {
                 std::vector<Point> points;
                 points.reserve(header.dot_num);
                 // 按数据类型分别解析(直角坐标高精度 / 直角坐标低精度 / 球坐标)
-                if (header.data_type == DataType::kSkylandxLidarCartesianCoordinateHighData) {
+                if (header.data_type == DataType::kLidarCartesianCoordinateHighData) {
                     const auto *raw_points = reinterpret_cast<const CartesianHighPoint *>(pointcloud_buffer.data() + sizeof(DataHeader));
                     for (size_t i = 0; i < header.dot_num; ++i) {
                         const auto &raw_point = raw_points[i];
@@ -226,7 +226,7 @@ namespace skylandx_ros_driver {
                         point.intensity = static_cast<float>(raw_point.reflectivity);
                         points.push_back(point);
                     }
-                } else if (header.data_type == DataType::kSkylandxLidarCartesianCoordinateLowData) {
+                } else if (header.data_type == DataType::kLidarCartesianCoordinateLowData) {
                     const auto *raw_points = reinterpret_cast<const CartesianLowPoint *>(pointcloud_buffer.data() + sizeof(DataHeader));
                     for (size_t i = 0; i < header.dot_num; ++i) {
                         const auto &raw_point = raw_points[i];
@@ -241,7 +241,7 @@ namespace skylandx_ros_driver {
                         point.intensity = static_cast<float>(raw_point.reflectivity);
                         points.push_back(point);
                     }
-                } else if (header.data_type == DataType::kSkylandxLidarSphericalCoordinateData) {
+                } else if (header.data_type == DataType::kLidarSphericalCoordinateData) {
                     const auto *raw_points = reinterpret_cast<const SphericalPoint *>(pointcloud_buffer.data() + sizeof(DataHeader));
                     for (size_t i = 0; i < header.dot_num; ++i) {
                         const auto &raw_point = raw_points[i];
@@ -266,7 +266,7 @@ namespace skylandx_ros_driver {
         do_receive_pointcloud();
     }
 
-    void SkylandxDriver::handle_imu(const asio::error_code &error_code, std::size_t bytes_transferred) {
+    void skylandx_driver::handle_imu(const asio::error_code &error_code, std::size_t bytes_transferred) {
         if (!is_running.load(std::memory_order_relaxed)) {
             return;
         }

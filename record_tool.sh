@@ -12,7 +12,7 @@
 #      的 pose_info.yaml 或 CSV 注释头
 #      数据统一保存到本目录下的 record/ 目录
 #   2. rosbag 一键播放:
-#      选择 record/ 中的 rosbag 回放 /Skylandx 话题,支持话题选择、
+#      选择 record/ 中的 rosbag 回放 /skylandx 话题,支持话题选择、
 #      倍速、循环与话题重映射(/skylandx/bag/*),用于离线验证
 #   3. 启动驱动:
 #      后台启动 skylandx_ros_driver,日志见 /tmp/skylandx_ros_driver_auto.log
@@ -411,7 +411,7 @@ play_menu() {
     while true; do
         echo ""
         echo "============== rosbag 一键播放(离线回放) =============="
-        echo "[说明] 回放已录制 rosbag 中的 /Skylandx 话题,用于离线验证:"
+        echo "[说明] 回放已录制 rosbag 中的 /skylandx 话题,用于离线验证:"
         echo "       查看点云/IMU 数据、测试下游算法等"
         echo "[提示] 驱动运行时默认重映射到 /skylandx/bag/*,可在另一终端用"
         echo "       ros2 topic echo /skylandx/bag/imu 查看回放数据"

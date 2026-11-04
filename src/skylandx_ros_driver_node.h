@@ -1,5 +1,5 @@
 ﻿/**
- * This file is part of Skylandx driver.
+ * This file is part of SkylandX driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
@@ -47,12 +47,12 @@ namespace skylandx_ros_driver {
         void publish_imu(const std::string &frame_id) const;
     };
 
-    class SkylandxDriverNode : public rclcpp::Node {
+    class skylandx_driver_node : public rclcpp::Node {
     private:
         asio::io_context io_context;
         std::mutex mutex;
         std::thread io_thread;
-        std::unique_ptr<skylandx_ros_driver::SkylandxDriver> driver;
+        std::unique_ptr<skylandx_ros_driver::skylandx_driver> driver;
         LidarPublisher lidar_publisher;
         std::unordered_map<asio::ip::address, LidarPublisher, IpAddressHasher> muti_lidar_publisher;
         std::vector<std::pair<asio::ip::address, LidarPublisher *>> muti_lidar_publisher_temp;
@@ -60,9 +60,9 @@ namespace skylandx_ros_driver {
         rclcpp::TimerBase::SharedPtr publish_imu_timer;
 
     public:
-        explicit SkylandxDriverNode(const rclcpp::NodeOptions &options);
+        explicit skylandx_driver_node(const rclcpp::NodeOptions &options);
 
-        ~SkylandxDriverNode();
+        ~skylandx_driver_node();
     };
 
 }// namespace skylandx_ros_driver

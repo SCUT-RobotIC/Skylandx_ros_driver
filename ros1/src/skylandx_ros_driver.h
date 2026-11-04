@@ -1,5 +1,5 @@
 /**
- * This file is part of Skylandx driver.
+ * This file is part of SkylandX driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
@@ -45,7 +45,7 @@ namespace skylandx_ros_driver {
     /// 只依赖 standalone asio 的**回调式**异步接口(不用协程),
     /// 因此 C++17 + Ubuntu 20.04 自带的 asio 1.12 即可编译,
     /// ROS 1 Noetic 与 ROS 2 Foxy 共用同一份实现。
-    class SkylandxDriver {
+    class skylandx_driver {
     public:
         using PointCloudCallback = std::function<void(const asio::ip::address &lidar_ip, const std::vector<Point> &points)>;
         using ImuCallback = std::function<void(const asio::ip::address &lidar_ip, const ImuMsg &imu_msg)>;
@@ -74,12 +74,12 @@ namespace skylandx_ros_driver {
         void handle_imu(const asio::error_code &error_code, std::size_t bytes_transferred);
 
     public:
-        SkylandxDriver(asio::io_context &io_context,
+        skylandx_driver(asio::io_context &io_context,
                   const asio::ip::address &host_ip,
                   PointCloudCallback on_receive_pointcloud,
                   ImuCallback on_receive_imu);
 
-        ~SkylandxDriver();
+        ~skylandx_driver();
 
         void stop();
     };
