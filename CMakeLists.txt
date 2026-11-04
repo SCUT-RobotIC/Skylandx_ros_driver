@@ -48,10 +48,18 @@ ament_auto_find_build_dependencies()
 ###########
 
 file(GLOB_RECURSE SOURCE src/*.cpp)
+list(REMOVE_ITEM SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
 ament_auto_add_library(${PROJECT_NAME} SHARED ${SOURCE})
-rclcpp_components_register_node(${PROJECT_NAME}
-    PLUGIN skylandx_ros_driver::skylandx_driver_node
-    EXECUTABLE skylandx_ros_driver_node
+
+# 注册为组件(可被 component_container 加载)
+rclcpp_components_register_nodes(${PROJECT_NAME} "skylandx_ros_driver::skylandx_driver_node")
+
+# 独立可执行文件:自定义 main 以便捕获启动异常并返回非零退出码
+add_executable(skylandx_ros_driver_node src/main.cpp)
+target_link_libraries(skylandx_ros_driver_node ${PROJECT_NAME})
+target_include_directories(skylandx_ros_driver_node PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+install(TARGETS skylandx_ros_driver_node
+    DESTINATION lib/${PROJECT_NAME}
 )
 
 #############

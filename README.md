@@ -331,9 +331,16 @@ catkin does not support mixed workspaces. This means the whole repository (inclu
 ln -s ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
 ```
 
-### 7.7 The ROS 1 node exits immediately with `bind: Cannot assign requested address`
+### 7.7 The node exits immediately with `bind: Cannot assign requested address`
 
-`host_ip` must be an address that actually exists on the host and is on the same subnet as the LiDAR. Binding the UDP sockets fails when it is set to `127.0.0.1` or to an address the machine does not own. Check `ip addr`, then update `ros1/config/param.yaml` or pass `roslaunch ... host_ip:=...`.
+`host_ip` must be an address that actually exists on the host and is on the same subnet as the LiDAR. Binding the UDP sockets fails when it is set to `127.0.0.1` or to an address the machine does not own. Check `ip addr`, then update `ros1/config/param.yaml` / `config/param.yaml`, or override it via `roslaunch ... host_ip:=...` or `--ros-args -p host_ip:=...`.
+
+Both versions now print a contextual FATAL log and exit with a non-zero code instead of terminating with an uncaught exception, for example:
+
+```text
+[FATAL] ... failed to start skylandx driver: bind: Cannot assign requested address
+            | host_ip='192.168.100.150' must be an address of a local network interface (check `ip addr`)
+```
 
 ### 7.8 ROS 2 binary fails with `undefined symbol ... class_loader` on a machine that also has Noetic
 

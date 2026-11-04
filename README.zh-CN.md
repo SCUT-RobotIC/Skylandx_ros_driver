@@ -328,9 +328,16 @@ catkin 不支持混合工作空间。说明整个仓库（含根目录的 ROS 2 
 ln -s ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
 ```
 
-### 7.7 ROS 1 下节点启动即退出 / 报 `bind: Cannot assign requested address`
+### 7.7 节点启动即退出 / 报 `bind: Cannot assign requested address`
 
-`host_ip` 必须是本机真实存在、且与雷达同网卡的 IP；填成 `127.0.0.1` 或未配置的地址时，UDP socket 绑定会失败。用 `ip addr` 确认网卡地址后再修改 `ros1/config/param.yaml` 或 `roslaunch ... host_ip:=...`。
+`host_ip` 必须是本机真实存在、且与雷达同网卡的 IP；填成 `127.0.0.1` 或未配置的地址时，UDP socket 绑定会失败。用 `ip addr` 确认网卡地址后再修改 `ros1/config/param.yaml` / `config/param.yaml`，或通过 `roslaunch ... host_ip:=...`、`--ros-args -p host_ip:=...` 覆盖。
+
+两个版本都会打印带上下文的 FATAL 日志并以非零码退出（不再直接 terminate / core dump），例如：
+
+```text
+[FATAL] ... failed to start skylandx driver: bind: Cannot assign requested address
+            | host_ip='192.168.100.150' must be an address of a local network interface (check `ip addr`)
+```
 
 ### 7.8 同时装了 Noetic 的机器上，ROS 2 版本运行时报 `undefined symbol ... class_loader`
 
