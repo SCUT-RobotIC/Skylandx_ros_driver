@@ -79,6 +79,35 @@ sudo apt install python3-colcon-common-extensions
 pip3 install numpy pyyaml
 ```
 
+### 1.4 LiDAR connection and host network setup
+
+Out of the box (and in most deployments) the LiDAR sends its data to a fixed address, `192.168.100.150`:
+
+| Data      | Source                    | Destination               |
+| --------- | ------------------------- | ------------------------- |
+| Point cloud | `192.168.100.200:56300` | `192.168.100.150:56301`   |
+| IMU       | `192.168.100.200:56400`   | `192.168.100.150:56401`   |
+
+So the NIC connected to the LiDAR must own `192.168.100.150/24`. In addition, some firmware hard-codes the **destination MAC** (for example `11:22:33:44:55:66`). When that does not match the NIC's own MAC, frames are dropped at layer 2: the link is up but `rx_packets` stays at 0 and the driver receives nothing.
+
+A helper script is provided (run as root):
+
+```shell
+sudo bash tool/setup_lidar_net.sh <interface> 192.168.100.150
+# without an interface argument it picks an up interface that carries no default route
+```
+
+It assigns the static IP, tries to set the NIC MAC to the expected value (falling back to promiscuous mode when the driver refuses), and finally performs a 3-second receive self-check.
+
+Verify the link yourself with:
+
+```shell
+sudo tcpdump -i <interface> -nn udp port 56300
+# seeing 192.168.100.200.56300 > 192.168.100.150.56301 means the network is fine
+```
+
+These are runtime settings and do not survive a reboot. For a permanent setup use NetworkManager / systemd-networkd for the static IP and add `ip link set <interface> promisc on` to a boot script.
+
 ## 2. Build & Run (ROS 2: Foxy / Humble / Jazzy)
 
 ### 2.1 Clone the source code
@@ -378,7 +407,9 @@ skylandx_ros_driver/
 │   └── src/
 │       ├── skylandx_ros_driver.cpp/.h   # copy of the shared UDP implementation
 │       └── skylandx_ros_driver_node.cpp # ROS 1 node
-└── tool/                       # Python helpers for recording / playback
+└── tool/                       # helper scripts
+    ├── setup_lidar_net.sh      # configure the host NIC for the LiDAR
+    └── *.py                    # recording / playback helpers
 ```
 
 ## 8. License
