@@ -1,8 +1,8 @@
-# SkylandX 雷达 ROS2 驱动
+# SkylandX 雷达 ROS1 / ROS2 驱动
 
 [English](README.md) | [**简体中文**](README.zh-CN.md)
 
-SkylandX C01 / D03 ROS2 驱动是面向 SkylandX C01 与 D03 固态激光雷达的轻量级 ROS2 驱动包。两款雷达共用同一套 UDP 协议与数据包格式,同一份驱动无需型号选择参数即可直接使用。驱动直接实现 UDP 协议,不依赖任何厂商 SDK,点云与 IMU 数据均以标准 ROS2 消息发布。
+SkylandX C01 / D03 驱动是面向 SkylandX C01 与 D03 固态激光雷达的轻量级驱动包，**同时提供 ROS 1 (Noetic) 与 ROS 2 (Foxy / Humble / Jazzy) 两个版本**。两款雷达共用同一套 UDP 协议与数据包格式，同一份驱动无需型号选择参数即可直接使用。驱动直接实现 UDP 协议，不依赖任何厂商 SDK，点云与 IMU 数据均以标准 ROS 消息发布。
 
   **特性:**
 
@@ -28,42 +28,56 @@ SkylandX C01 / D03 ROS2 驱动是面向 SkylandX C01 与 D03 固态激光雷达�
 
 ## 1. 准备工作
 
-### 1.1 系统要求
+### 1.1 支持的 ROS 版本
 
-  * Ubuntu 22.04,对应 ROS2 Humble;
-  * Ubuntu 24.04,对应 ROS2 Jazzy;
+| ROS 版本 | 发行版 | 官方系统 | 包所在目录 | 编译工具 |
+| -------- | ------ | -------- | ---------- | -------- |
+| ROS 1 | Noetic | Ubuntu 20.04 | `ros1/` | `catkin_make` |
+| ROS 2 | Foxy | Ubuntu 20.04 | 仓库根目录 | `colcon` |
+| ROS 2 | Humble | Ubuntu 22.04 | 仓库根目录 | `colcon` |
+| ROS 2 | Jazzy | Ubuntu 24.04 | 仓库根目录 | `colcon` |
 
-  **提示:**
+> ROS 1 Noetic 与 ROS 2 Foxy 都以 Ubuntu 20.04 为官方平台，可以安装在同一台机器上共存。
+> 使用时在不同终端分别 `source /opt/ros/noetic/setup.bash` 与 `source /opt/ros/foxy/setup.bash`即可，
+> 不要把两者写进同一个 `~/.bashrc`。
 
-  Colcon 是 ROS2 使用的编译工具。
+### 1.2 安装 ROS
 
-  Colcon 安装方法:[Colcon installation instructions](https://docs.ros.org/en/humble/Tutorials/Beginner-Client-Libraries/Colcon-Tutorial.html)
+ROS 1 Noetic（Ubuntu 20.04）：
+[ROS Noetic installation instructions](http://wiki.ros.org/noetic/Installation/Ubuntu)
 
-### 1.2 安装 ROS2
+ROS 2 Foxy（Ubuntu 20.04）：
+[ROS 2 Foxy installation instructions](https://docs.ros.org/en/foxy/Installation/Ubuntu-Install-Debians.html)
 
-ROS2 Humble 安装请参考:
-[ROS2 Humble installation instructions](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html)
+ROS 2 Humble（Ubuntu 22.04）：
+[ROS 2 Humble installation instructions](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html)
 
-ROS2 Jazzy 安装请参考:
-[ROS2 Jazzy installation instructions](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debians.html)
+ROS 2 Jazzy（Ubuntu 24.04）：
+[ROS 2 Jazzy installation instructions](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debians.html)
 
-推荐安装 Desktop-Full 版本。
+推荐安装 Desktop-Full（ROS 1）/ Desktop（ROS 2）版本。
 
 ### 1.3 安装依赖
 
-  * Asio:
+  * Asio（ROS 1 / ROS 2 都需要）：
 
 ```shell
 sudo apt install libasio-dev
 ```
 
-  * 录制工具所需的 Python 包(`rclpy` 随 ROS2 一起安装):
+  * ROS 2 的编译工具 colcon：
+
+```shell
+sudo apt install python3-colcon-common-extensions
+```
+
+  * 录制工具所需的 Python 包（`rclpy` 随 ROS 2 一起安装，仅 ROS 2 版本工具需要）：
 
 ```shell
 pip3 install numpy pyyaml
 ```
 
-## 2. 编译与运行
+## 2. 编译与运行（ROS 2：Foxy / Humble / Jazzy）
 
 ### 2.1 克隆源码
 
@@ -73,23 +87,24 @@ git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/Skyla
 
   **注意:**
 
-  ROS 包名仍为 `c01_driver`,仓库名为 `Skylandx_ros_driver`。请务必将源码克隆到 '[工作空间]/src/' 目录下(如上所示),否则 colcon 将无法找到该包。
+  ROS 2 包位于仓库根目录,包名仍为 `c01_driver`,仓库名为 `Skylandx_ros_driver`。请务必将源码克隆到 `[工作空间]/src/` 目录下(如上所示),否则 colcon 将无法找到该包。
 
 ### 2.2 编译
 
 ```shell
 cd ~/ws
-source /opt/ros/humble/setup.bash
+source /opt/ros/foxy/setup.bash
 colcon build --packages-select c01_driver --symlink-install
 ```
 
   **注意:**
 
-  使用 ROS2 Jazzy 时,请将上述命令中的 `humble` 替换为 `jazzy`。
+  Foxy 用 `foxy`、Humble 用 `humble`、Jazzy 用 `jazzy`，替换上面 `source` 命令中的发行版名即可。
+  ROS 2 Foxy 与 Ubuntu 20.04 组合下不需要额外升级 GCC 或 asio，驱动使用 C++17 编写。
 
 ### 2.3 运行
 
-先将 `config/param.yaml` 中的 `host_ip` 修改为与雷达相连网卡的 IP(见 3.1),然后:
+先将 `config/param.yaml` 中的 `host_ip` 修改为与雷达相连网卡的 IP(见 5.1),然后:
 
 ```shell
 source ~/ws/install/setup.bash
@@ -103,7 +118,57 @@ ros2 run c01_driver c01_driver_node --ros-args \
   --params-file ~/ws/src/Skylandx_ros_driver/config/param.yaml
 ```
 
-### 2.4 发布的话题
+## 3. 编译与运行（ROS 1：Noetic）
+
+### 3.1 目录说明
+
+ROS 1 包位于仓库的 `ros1/` 子目录，包名同样为 `c01_driver`。它与 ROS 2 版本**共用同一套 UDP 协议实现**（`c01_driver.cpp` / `c01_driver.h`），只有节点层（话题发布、参数读取、定时器）用 roscpp 重写。
+
+由于 catkin 不支持“混合工作空间”（同一 `src/` 下同时存在 catkin 包与 ament 包会直接报错
+*“This workspace contains non-catkin packages…”*），**不要把整个仓库直接放进 catkin 工作空间的 `src/`**，只放 `ros1/` 目录即可。
+
+### 3.2 编译
+
+```shell
+# 1) 克隆仓库到任意位置（不要放在 catkin_ws/src 里）
+git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/Skylandx_ros_driver
+
+# 2) 只把 ros1 子目录链接（或复制）进 catkin 工作空间
+mkdir -p ~/catkin_ws/src
+ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
+#   也可以直接复制：cp -r ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
+
+# 3) 编译
+cd ~/catkin_ws
+source /opt/ros/noetic/setup.bash
+catkin_make
+```
+
+`ros1/` 是自包含的 catkin 包（内含一份与 ROS 2 版本一致的 `c01_driver.cpp` / `c01_driver.h`），因此也可以单独复制到其他机器使用。
+
+### 3.3 运行
+
+```shell
+source ~/catkin_ws/devel/setup.bash
+roslaunch c01_driver c01_driver.launch host_ip:=192.168.100.150
+```
+
+`launch` 文件会把 `ros1/config/param.yaml` 加载到节点的私有命名空间，并用 `host_ip` / `lidar_topic` / `imu_topic` 三个 arg 覆盖其中对应项。
+
+也可以直接用 `rosrun` 传私有参数：
+
+```shell
+rosrun c01_driver c01_driver_node _host_ip:=192.168.100.150 _lidar_topic:=/Skylandx/lidar
+```
+
+### 3.4 ROS 1 参数差异
+
+参数名与 ROS 2 版本完全一致（见 5.1），区别只是：
+
+  * ROS 1 使用 `ros1/config/param.yaml`（扁平 YAML，作为节点私有参数加载）；
+  * ROS 2 使用 `config/param.yaml`（`/**/ros__parameters` 结构，通过 `--params-file` 加载）。
+
+## 4. 发布的话题
 
 | 话题               | 类型                       | 频率     | 说明                                      |
 | ------------------ | -------------------------- | -------- | ----------------------------------------- |
@@ -133,30 +198,11 @@ float64 timestamp  # 点时间戳,单位:s
 
   在需要 IMU 与激光严格对齐的场景中,请务必在系统中补偿该偏移。
 
-### 2.5 目录结构
+## 5. 配置说明
 
-```text
-Skylandx_ros_driver/
-├── CMakeLists.txt
-├── package.xml
-├── README.md                   # 英文 README(GitHub 默认显示)
-├── README.zh-CN.md             # 中文 README
-├── record_tool.sh              # 交互式录制 / 回放工具
-├── config/
-│   └── param.yaml              # 驱动参数
-├── launch/
-│   └── c01_driver.launch.py    # launch 文件(加载 param.yaml)
-├── src/
-│   ├── c01_driver.cpp/.h       # UDP 通信与协议解析
-│   └── c01_driver_node.cpp/.h  # ROS2 节点与数据发布
-└── tool/                       # 录制 / 回放辅助 Python 脚本
-```
+### 5.1 驱动参数
 
-## 3. 配置说明
-
-### 3.1 驱动参数
-
-所有参数均在 `config/param.yaml` 中定义:
+所有参数均在 `config/param.yaml` 中定义（ROS 1 版本对应 `ros1/config/param.yaml`，参数名完全相同）:
 
 | 参数                          | 说明                                                   | 默认值               |
 | ----------------------------- | ------------------------------------------------------ | -------------------- |
@@ -168,7 +214,7 @@ Skylandx_ros_driver/
 | `host_ip`                     | **与雷达相连网卡的主机 IP**                            | `192.168.100.150`    |
 | `is_topic_name_with_lidar_ip` | 话题名是否附加雷达 IP 后缀(多雷达)                    | `false`              |
 
-### 3.2 雷达 IP 自动检测
+### 5.2 雷达 IP 自动检测
 
 驱动通过数据包的源地址识别雷达 IP,因此无需预先配置雷达 IP:
 
@@ -188,7 +234,7 @@ Skylandx_ros_driver/
 
 5. 多雷达支持:节点以雷达 IP 为 key 维护一个 `unordered_map`,每台雷达对应一个独立的发布者。若开启 `is_topic_name_with_lidar_ip`,话题名会自动附加 `_ip1_ip2_ip3_ip4` 后缀(如 `/Skylandx/lidar_192_168_100_100`),以区分多台雷达的数据。
 
-### 3.3 多雷达模式
+### 5.3 多雷达模式
 
 在同一主机上连接多台雷达时:
 
@@ -196,16 +242,20 @@ Skylandx_ros_driver/
 2. 在 `config/param.yaml` 中设置 `is_topic_name_with_lidar_ip: true`。
 3. 通过带有对应 IP 后缀的话题读取各雷达的数据。
 
-## 4. 数据录制与回放
+## 6. 数据录制与回放
 
 `record_tool.sh` 是覆盖录制与回放的交互式工具,需要时会自动启动驱动。
+
+> **注意：`record_tool.sh` 目前只支持 ROS 2**（依赖 `rclpy` 与 `ros2 bag`）。
+> ROS 1 下请直接用 `rosbag record -O c01.bag /Skylandx/lidar /Skylandx/imu` 录制，
+> `rosbag play c01.bag` 回放。
 
 ```shell
 cd ~/ws/src/Skylandx_ros_driver
 ./record_tool.sh
 ```
 
-### 4.1 主菜单
+### 6.1 主菜单
 
 ```text
  1) 数据录制(IMU CSV / 点云 rosbag)
@@ -216,7 +266,7 @@ cd ~/ws/src/Skylandx_ros_driver
 
 录制数据统一保存在 `record/` 目录(已被 `.gitignore` 忽略)。
 
-### 4.2 数据录制
+### 6.2 数据录制
 
 进入录制菜单时自动检测雷达驱动,未运行则自动拉起(日志见 `/tmp/c01_driver_auto.log`)。支持:
 
@@ -225,7 +275,7 @@ cd ~/ws/src/Skylandx_ros_driver
   * **点云 + IMU** → rosbag;
   * **姿态标记** → 录制 rosbag 时可选标记设备摆放姿态(正放/侧放/倒放),写入 bag 目录的 `pose_info.yaml`,也可事后补标记。
 
-### 4.3 rosbag 回放
+### 6.3 rosbag 回放
 
 回放 `record/` 中的 rosbag,用于离线验证:
 
@@ -233,7 +283,7 @@ cd ~/ws/src/Skylandx_ros_driver
   * 倍速播放(0.5×、2.0× 等)与循环播放;
   * 驱动运行时自动将话题重映射到 `/Skylandx/bag/*`,与实时数据并存且互不干扰。
 
-### 4.4 工具脚本
+### 6.4 工具脚本
 
 | 脚本                                       | 说明                                               |
 | ------------------------------------------ | -------------------------------------------------- |
@@ -242,31 +292,70 @@ cd ~/ws/src/Skylandx_ros_driver
 | `pose_utils.py`                            | 姿态识别公共函数                                   |
 | `bag_utils.py`                             | rosbag2 读取(纯 sqlite3 + CDR 解析,无额外依赖)    |
 
-## 5. 常见问题
+## 7. 常见问题
 
-### 5.1 RViz 中没有点云显示
+### 7.1 RViz 中没有点云显示
 
 检查 RViz "Global Options" 面板中的 "Fixed Frame" 是否设置为 `c01_frame`(或 `lidar_frame` 的值),并确认已添加订阅 `/Skylandx/lidar` 的 `PointCloud2` 显示项。
 
-### 5.2 收不到雷达数据
+### 7.2 收不到雷达数据
 
   * 确认 `host_ip` 是与雷达相连网卡的 IP,而不是 `127.0.0.1`;
   * 确认主机与雷达处于同一网段;
   * 检查防火墙是否拦截了 UDP 端口 56301(点云)与 56401(IMU)。
 
-### 5.3 多台雷达的数据混在同一话题
+### 7.3 多台雷达的数据混在同一话题
 
 在 `config/param.yaml` 中设置 `is_topic_name_with_lidar_ip: true`。此后每台雷达分别发布到带 `_ip1_ip2_ip3_ip4` 后缀的话题,例如 `/Skylandx/lidar_192_168_100_100`。
 
-### 5.4 `record_tool.sh` 提示未找到 ROS2 环境
+### 7.4 `record_tool.sh` 提示未找到 ROS2 环境
 
 运行脚本前先 source ROS2 环境,或确认 ROS2 安装在 `/opt/ros/humble`、`/opt/ros/jazzy`、`/opt/ros/rolling` 之一。
 
-### 5.5 这个雷达的扫描条纹是什么形状的?
+### 7.5 这个雷达的扫描条纹是什么形状的?
 
 扫描条纹是竖直的。部分 SLAM 算法默认假设水平扫描线或特定的点云分布,使用前可能需要针对这种竖直条纹做适配。
 
-## 6. 许可证
+### 7.6 ROS 1 编译报 `This workspace contains non-catkin packages`
+
+catkin 不支持混合工作空间。说明整个仓库（含根目录的 ROS 2 ament 包）被放进了 `catkin_ws/src`。请只把 `ros1/` 目录放进 catkin 工作空间：
+
+```shell
+ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
+```
+
+### 7.7 ROS 1 下节点启动即退出 / 报 `bind: Cannot assign requested address`
+
+`host_ip` 必须是本机真实存在、且与雷达同网卡的 IP；填成 `127.0.0.1` 或未配置的地址时，UDP socket 绑定会失败。用 `ip addr` 确认网卡地址后再修改 `ros1/config/param.yaml` 或 `roslaunch ... host_ip:=...`。
+
+## 附录：目录结构
+
+```text
+Skylandx_ros_driver/
+├── CMakeLists.txt              # ROS 2 (ament) 构建脚本
+├── package.xml                 # ROS 2 包描述
+├── README.md                   # 英文 README(GitHub 默认显示)
+├── README.zh-CN.md             # 中文 README
+├── record_tool.sh              # 交互式录制 / 回放工具(ROS 2)
+├── config/
+│   └── param.yaml              # ROS 2 驱动参数
+├── launch/
+│   └── c01_driver.launch.py    # ROS 2 launch 文件
+├── src/
+│   ├── c01_driver.cpp/.h       # UDP 通信与协议解析(两个版本共用同一套实现)
+│   └── c01_driver_node.cpp/.h  # ROS 2 节点与数据发布
+├── ros1/                       # ROS 1 (catkin) 包,自包含
+│   ├── CMakeLists.txt
+│   ├── package.xml
+│   ├── config/param.yaml       # ROS 1 驱动参数
+│   ├── launch/c01_driver.launch
+│   └── src/
+│       ├── c01_driver.cpp/.h   # 与上面一致的 UDP 实现副本
+│       └── c01_driver_node.cpp # ROS 1 节点
+└── tool/                       # 录制 / 回放辅助 Python 脚本
+```
+
+## 8. 许可证
 
 本项目遵循 **MIT License**。
 

@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(c01_driver)
 
-## use c++20
-set(CMAKE_CXX_STANDARD 20)
+## C++17: ROS 2 Foxy (Ubuntu 20.04, GCC 9) 与 ROS 1 Noetic 均可编译
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # enable color output

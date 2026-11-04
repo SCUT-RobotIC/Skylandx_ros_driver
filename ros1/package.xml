@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>c01_driver</name>
+  <version>1.0.0</version>
+  <description>ROS 1 driver for SkylandX C01 and D03 LiDARs</description>
+  <maintainer email="147704638+GZ89mid@users.noreply.github.com">SCUT-RobotIC</maintainer>
+  <license>MIT</license>
+  <author email="1709185482@qq.com">Yingjie Huang</author>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <depend>roscpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>asio</depend>
+</package>

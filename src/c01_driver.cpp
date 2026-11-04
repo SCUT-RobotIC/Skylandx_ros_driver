@@ -9,6 +9,7 @@
 #include "c01_driver.h"
 #include <chrono>
 #include <cmath>
+#include <cstring>
 
 namespace c01_driver {
 
@@ -24,6 +25,9 @@ namespace c01_driver {
         kTimestampTypeGptpOrPtp = 1,// gPTP 或 PTP 同步模式
         kTimestampTypeGps = 2       // GPS 同步模式
     };
+
+    constexpr std::uint16_t kPointcloudSourcePort = 56300;
+    constexpr std::uint16_t kImuSourcePort = 56400;
 
 #pragma pack(1)
 
@@ -103,7 +107,7 @@ namespace c01_driver {
     static double get_point_timestamp(double packet_timestamp, uint16_t time_interval, uint16_t dot_num, std::size_t point_index) {
         // 单包仅一个点时直接返回包头时间戳;否则按点序号在包内线性插值,
         // 保证同一帧点云内每个点有递增的时间戳(对运动补偿/去畸变有意义)
-        if (dot_num <= 1) [[unlikely]] {
+        if (dot_num <= 1) {
             return packet_timestamp;
         }
         const double packet_interval = static_cast<double>(time_interval) * 1e-7;  // 单位 0.1us -> s
@@ -111,24 +115,33 @@ namespace c01_driver {
         return packet_timestamp + point_interval * static_cast<double>(point_index);
     }
 
+    static double get_header_timestamp(const DataHeader &header) {
+        if (header.time_type == TimestampType::kTimestampTypeNoSync) {
+            // 无同步信号:使用本机接收时间
+            return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+        }
+        // gPTP/PTP/GPS 同步:使用包头时间戳(单位 ns)
+        return static_cast<double>(header.timestamp) * 1e-9;
+    }
+
     C01Driver::C01Driver(asio::io_context &io_context,
-                               const asio::ip::address &host_ip,
-                               const std::function<void(const asio::ip::address &lidar_ip, const std::vector<Point> &points)> &on_receive_pointcloud,
-                               const std::function<void(const asio::ip::address &lidar_ip, const ImuMsg &imu_msg)> &on_receive_imu)
+                         const asio::ip::address &host_ip,
+                         PointCloudCallback on_receive_pointcloud,
+                         ImuCallback on_receive_imu)
         : host_ip(host_ip),
           receive_pointcloud_socket(io_context),
           receive_imu_socket(io_context),
-          on_receive_pointcloud(on_receive_pointcloud),
-          on_receive_imu(on_receive_imu) {
+          on_receive_pointcloud(std::move(on_receive_pointcloud)),
+          on_receive_imu(std::move(on_receive_imu)) {
         // 绑定主机 IP 的固定端口:点云 56301 / IMU 56401
         // (与雷达固件的源端口 56300 / 56400 对应)
         receive_pointcloud_socket.open(asio::ip::udp::v4());
         receive_pointcloud_socket.bind(asio::ip::udp::endpoint(host_ip, 56301));
         receive_imu_socket.open(asio::ip::udp::v4());
         receive_imu_socket.bind(asio::ip::udp::endpoint(host_ip, 56401));
-        // 以协程方式并行接收点云与 IMU 数据
-        co_spawn(io_context, receive_pointcloud(), asio::detached);
-        co_spawn(io_context, receive_imu(), asio::detached);
+        // 异步接收点云与 IMU 数据
+        do_receive_pointcloud();
+        do_receive_imu();
     }
 
     C01Driver::~C01Driver() {
@@ -136,126 +149,152 @@ namespace c01_driver {
     }
 
     void C01Driver::stop() {
-        is_running.store(false, std::memory_order_relaxed);
+        if (!is_running.exchange(false, std::memory_order_relaxed)) {
+            return;
+        }
         asio::error_code error_code;
         receive_pointcloud_socket.close(error_code);
         receive_imu_socket.close(error_code);
     }
 
-    asio::awaitable<void> C01Driver::receive_pointcloud() {
-        // 点云 UDP 接收协程:过滤源端口 56300,解析 C01 私有协议并回调
-        uint8_t buffer[1400];
-        asio::ip::udp::endpoint sender_endpoint;
-        while (is_running.load(std::memory_order_relaxed)) {
-            asio::error_code error_code;
-            co_await receive_pointcloud_socket.async_receive_from(
-                    asio::buffer(buffer, 1400),
-                    sender_endpoint,
-                    asio::redirect_error(asio::use_awaitable, error_code));
-            // 仅处理雷达点云源端口的数据包,过滤无关流量
-            if (error_code || sender_endpoint.port() != 56300) [[unlikely]] {
-                continue;
-            }
-            const auto &header = *reinterpret_cast<const DataHeader *>(buffer);
-            double header_timestamp;
-            if (header.time_type == TimestampType::kTimestampTypeNoSync) {
-                // 无同步信号:使用本机接收时间
-                header_timestamp = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-            } else {
-                // gPTP/PTP/GPS 同步:使用包头时间戳(单位 ns)
-                header_timestamp = static_cast<double>(header.timestamp) * 1e-9;
-            }
-            points.clear();
-            points.reserve(header.dot_num);
-            // 按数据类型分别解析(直角坐标高精度 / 直角坐标低精度 / 球坐标)
-            if (header.data_type == DataType::kC01LidarCartesianCoordinateHighData) {
-                const auto *raw_points = reinterpret_cast<const CartesianHighPoint *>(buffer + sizeof(DataHeader));
-                for (size_t i = 0; i < header.dot_num; ++i) {
-                    const auto &raw_point = raw_points[i];
-                    // tag 低 6 位非零表示无效点(噪点等),跳过
-                    if (raw_point.tag & 0b00111111) [[unlikely]] {
-                        continue;
-                    }
-                    Point point;
-                    point.timestamp = get_point_timestamp(header_timestamp, header.time_interval, header.dot_num, i);
-                    point.x = raw_point.x * 0.001f;
-                    point.y = raw_point.y * 0.001f;
-                    point.z = raw_point.z * 0.001f;
-                    point.intensity = raw_point.reflectivity;
-                    points.push_back(point);
-                }
-            } else if (header.data_type == DataType::kC01LidarCartesianCoordinateLowData) {
-                const auto *raw_points = reinterpret_cast<const CartesianLowPoint *>(buffer + sizeof(DataHeader));
-                for (size_t i = 0; i < header.dot_num; ++i) {
-                    const auto &raw_point = raw_points[i];
-                    if (raw_point.tag & 0b00111111) [[unlikely]] {
-                        continue;
-                    }
-                    Point point;
-                    point.timestamp = get_point_timestamp(header_timestamp, header.time_interval, header.dot_num, i);
-                    point.x = raw_point.x * 0.01f;
-                    point.y = raw_point.y * 0.01f;
-                    point.z = raw_point.z * 0.01f;
-                    point.intensity = raw_point.reflectivity;
-                    points.push_back(point);
-                }
-            } else if (header.data_type == DataType::kC01LidarSphericalCoordinateData) {
-                const auto *raw_points = reinterpret_cast<const SphericalPoint *>(buffer + sizeof(DataHeader));
-                for (size_t i = 0; i < header.dot_num; ++i) {
-                    const auto &raw_point = raw_points[i];
-                    if (raw_point.tag & 0b00111111) [[unlikely]] {
-                        continue;
-                    }
-                    Point point;
-                    point.timestamp = get_point_timestamp(header_timestamp, header.time_interval, header.dot_num, i);
-                    double radius = raw_point.depth / 1000.0;
-                    double theta = raw_point.theta / 100.0 / 180 * M_PI;
-                    double phi = raw_point.phi / 100.0 / 180 * M_PI;
-                    point.x = static_cast<float>(radius * sin(theta) * cos(phi));
-                    point.y = static_cast<float>(radius * sin(theta) * sin(phi));
-                    point.z = static_cast<float>(radius * cos(theta));
-                    point.intensity = raw_point.reflectivity;
-                    points.push_back(point);
-                }
-            }
-            on_receive_pointcloud(sender_endpoint.address(), points);
-        }
+    void C01Driver::do_receive_pointcloud() {
+        receive_pointcloud_socket.async_receive_from(
+                asio::buffer(pointcloud_buffer, pointcloud_buffer.size()),
+                pointcloud_sender,
+                [this](const asio::error_code &error_code, std::size_t bytes_transferred) {
+                    handle_pointcloud(error_code, bytes_transferred);
+                });
     }
 
-    asio::awaitable<void> C01Driver::receive_imu() {
-        // IMU UDP 接收协程:过滤源端口 56400,解析 IMU 数据(加速度单位 g -> m/s^2)
-        uint8_t buffer[1400];
-        asio::ip::udp::endpoint sender_endpoint;
-        while (is_running.load(std::memory_order_relaxed)) {
-            asio::error_code error_code;
-            co_await receive_imu_socket.async_receive_from(
-                    asio::buffer(buffer, 1400),
-                    sender_endpoint,
-                    asio::redirect_error(asio::use_awaitable, error_code));
-            // 仅处理雷达 IMU 源端口的数据包
-            if (error_code || sender_endpoint.port() != 56400) [[unlikely]] {
-                continue;
+    void C01Driver::do_receive_imu() {
+        receive_imu_socket.async_receive_from(
+                asio::buffer(imu_buffer, imu_buffer.size()),
+                imu_sender,
+                [this](const asio::error_code &error_code, std::size_t bytes_transferred) {
+                    handle_imu(error_code, bytes_transferred);
+                });
+    }
+
+    void C01Driver::handle_pointcloud(const asio::error_code &error_code, std::size_t bytes_transferred) {
+        if (!is_running.load(std::memory_order_relaxed)) {
+            return;
+        }
+        if (error_code) {
+            // 暂态错误(如对端重启导致 ICMP 不可达)不应终止接收循环
+            if (error_code == asio::error::operation_aborted) {
+                return;
             }
-            const auto &header = *reinterpret_cast<const DataHeader *>(buffer);
-            double header_timestamp;
-            if (header.time_type == TimestampType::kTimestampTypeNoSync) {
-                header_timestamp = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-            } else {
-                header_timestamp = static_cast<double>(header.timestamp) * 1e-9;
+            do_receive_pointcloud();
+            return;
+        }
+        // 仅处理雷达点云源端口的数据包,过滤无关流量
+        if (pointcloud_sender.port() == kPointcloudSourcePort &&
+            bytes_transferred >= sizeof(DataHeader)) {
+            const auto &header = *reinterpret_cast<const DataHeader *>(pointcloud_buffer.data());
+            const double header_timestamp = get_header_timestamp(header);
+            const std::size_t point_size = [&header]() -> std::size_t {
+                switch (header.data_type) {
+                    case DataType::kC01LidarCartesianCoordinateHighData:
+                        return sizeof(CartesianHighPoint);
+                    case DataType::kC01LidarCartesianCoordinateLowData:
+                        return sizeof(CartesianLowPoint);
+                    case DataType::kC01LidarSphericalCoordinateData:
+                        return sizeof(SphericalPoint);
+                    default:
+                        return 0;
+                }
+            }();
+            // 长度校验:避免畸形包导致越界读取
+            if (point_size != 0 &&
+                sizeof(DataHeader) + point_size * header.dot_num <= bytes_transferred) {
+                std::vector<Point> points;
+                points.reserve(header.dot_num);
+                // 按数据类型分别解析(直角坐标高精度 / 直角坐标低精度 / 球坐标)
+                if (header.data_type == DataType::kC01LidarCartesianCoordinateHighData) {
+                    const auto *raw_points = reinterpret_cast<const CartesianHighPoint *>(pointcloud_buffer.data() + sizeof(DataHeader));
+                    for (size_t i = 0; i < header.dot_num; ++i) {
+                        const auto &raw_point = raw_points[i];
+                        // tag 低 6 位非零表示无效点(噪点等),跳过
+                        if (raw_point.tag & 0b00111111) {
+                            continue;
+                        }
+                        Point point;
+                        point.timestamp = get_point_timestamp(header_timestamp, header.time_interval, header.dot_num, i);
+                        point.x = raw_point.x * 0.001f;
+                        point.y = raw_point.y * 0.001f;
+                        point.z = raw_point.z * 0.001f;
+                        point.intensity = static_cast<float>(raw_point.reflectivity);
+                        points.push_back(point);
+                    }
+                } else if (header.data_type == DataType::kC01LidarCartesianCoordinateLowData) {
+                    const auto *raw_points = reinterpret_cast<const CartesianLowPoint *>(pointcloud_buffer.data() + sizeof(DataHeader));
+                    for (size_t i = 0; i < header.dot_num; ++i) {
+                        const auto &raw_point = raw_points[i];
+                        if (raw_point.tag & 0b00111111) {
+                            continue;
+                        }
+                        Point point;
+                        point.timestamp = get_point_timestamp(header_timestamp, header.time_interval, header.dot_num, i);
+                        point.x = raw_point.x * 0.01f;
+                        point.y = raw_point.y * 0.01f;
+                        point.z = raw_point.z * 0.01f;
+                        point.intensity = static_cast<float>(raw_point.reflectivity);
+                        points.push_back(point);
+                    }
+                } else if (header.data_type == DataType::kC01LidarSphericalCoordinateData) {
+                    const auto *raw_points = reinterpret_cast<const SphericalPoint *>(pointcloud_buffer.data() + sizeof(DataHeader));
+                    for (size_t i = 0; i < header.dot_num; ++i) {
+                        const auto &raw_point = raw_points[i];
+                        if (raw_point.tag & 0b00111111) {
+                            continue;
+                        }
+                        Point point;
+                        point.timestamp = get_point_timestamp(header_timestamp, header.time_interval, header.dot_num, i);
+                        double radius = raw_point.depth / 1000.0;
+                        double theta = raw_point.theta / 100.0 / 180 * M_PI;
+                        double phi = raw_point.phi / 100.0 / 180 * M_PI;
+                        point.x = static_cast<float>(radius * sin(theta) * cos(phi));
+                        point.y = static_cast<float>(radius * sin(theta) * sin(phi));
+                        point.z = static_cast<float>(radius * cos(theta));
+                        point.intensity = static_cast<float>(raw_point.reflectivity);
+                        points.push_back(point);
+                    }
+                }
+                on_receive_pointcloud(pointcloud_sender.address(), points);
             }
-            const auto &raw_imu = *reinterpret_cast<const Imu *>(buffer + sizeof(DataHeader));
+        }
+        do_receive_pointcloud();
+    }
+
+    void C01Driver::handle_imu(const asio::error_code &error_code, std::size_t bytes_transferred) {
+        if (!is_running.load(std::memory_order_relaxed)) {
+            return;
+        }
+        if (error_code) {
+            if (error_code == asio::error::operation_aborted) {
+                return;
+            }
+            do_receive_imu();
+            return;
+        }
+        // 仅处理雷达 IMU 源端口的数据包
+        if (imu_sender.port() == kImuSourcePort &&
+            bytes_transferred >= sizeof(DataHeader) + sizeof(Imu)) {
+            const auto &header = *reinterpret_cast<const DataHeader *>(imu_buffer.data());
+            const auto &raw_imu = *reinterpret_cast<const Imu *>(imu_buffer.data() + sizeof(DataHeader));
             ImuMsg imu_msg;
-            imu_msg.timestamp = header_timestamp;
+            imu_msg.timestamp = get_header_timestamp(header);
             imu_msg.angular_velocity_x = raw_imu.angular_velocity_x;
             imu_msg.angular_velocity_y = raw_imu.angular_velocity_y;
             imu_msg.angular_velocity_z = raw_imu.angular_velocity_z;
             constexpr double kGravity = 9.81;
             // 协议中加速度单位为 g,发布前换算为 m/s^2
-            imu_msg.linear_acceleration_x = raw_imu.linear_acceleration_x * kGravity;
-            imu_msg.linear_acceleration_y = raw_imu.linear_acceleration_y * kGravity;
-            imu_msg.linear_acceleration_z = raw_imu.linear_acceleration_z * kGravity;
-            on_receive_imu(sender_endpoint.address(), imu_msg);
+            imu_msg.linear_acceleration_x = static_cast<float>(raw_imu.linear_acceleration_x * kGravity);
+            imu_msg.linear_acceleration_y = static_cast<float>(raw_imu.linear_acceleration_y * kGravity);
+            imu_msg.linear_acceleration_z = static_cast<float>(raw_imu.linear_acceleration_z * kGravity);
+            on_receive_imu(imu_sender.address(), imu_msg);
         }
+        do_receive_imu();
     }
 
 }// namespace c01_driver
