@@ -13,7 +13,9 @@ SkylandX C01 / D03 驱动是面向 SkylandX C01 与 D03 固态激光雷达的轻
   * 点云以标准 `sensor_msgs/PointCloud2` 发布,10 Hz;IMU 以 `sensor_msgs/Imu` 发布,约 200 Hz。
   * 交互式录制与回放工具 `record_tool.sh`,支持 IMU CSV 与 rosbag 录制。
 
-## 支持的型号
+## 兼容的雷达型号
+
+> 型号只影响硬件参数、安装尺寸与 IMU 偏移，**不影响**话题、节点与服务命名——驱动对外接口始终使用 `skylandx`。
 
 | 型号 | 视场角(水平 × 垂直) | 测距 | 点频(双线 / 单线) | 帧率 | 尺寸 | 重量 |
 | ---- | -------------------- | ---- | ------------------ | ---- | ---- | ---- |
@@ -170,6 +172,8 @@ rosrun Skylandx_ros_driver skylandx_ros_driver_node _host_ip:=192.168.100.150 _l
 
 ## 4. 发布的话题
 
+> 驱动的对外接口与雷达型号无关：话题、节点名统一使用 `skylandx` 命名空间，不含 `C01` / `D03` 等型号字样；本驱动不提供 service。
+
 | 话题               | 类型                       | 频率     | 说明                                      |
 | ------------------ | -------------------------- | -------- | ----------------------------------------- |
 | `/Skylandx/lidar`  | `sensor_msgs/PointCloud2`  | 10 Hz    | 点云,字段 x/y/z/intensity/timestamp      |
@@ -247,8 +251,8 @@ float64 timestamp  # 点时间戳,单位:s
 `record_tool.sh` 是覆盖录制与回放的交互式工具,需要时会自动启动驱动。
 
 > **注意：`record_tool.sh` 目前只支持 ROS 2**（依赖 `rclpy` 与 `ros2 bag`）。
-> ROS 1 下请直接用 `rosbag record -O c01.bag /Skylandx/lidar /Skylandx/imu` 录制，
-> `rosbag play c01.bag` 回放。
+> ROS 1 下请直接用 `rosbag record -O skylandx.bag /Skylandx/lidar /Skylandx/imu` 录制，
+> `rosbag play skylandx.bag` 回放。
 
 ```shell
 cd ~/ws/src/Skylandx_ros_driver
