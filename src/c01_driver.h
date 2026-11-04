@@ -8,8 +8,10 @@
 #pragma once
 
 #define ASIO_NO_DEPRECATED
+#include <array>
 #include <asio.hpp>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -38,30 +40,48 @@ namespace c01_driver {
     };
 
     /// UDP 通信驱动:监听主机 IP 的 56301(点云)/ 56401(IMU)端口,
-    /// 按数据包源地址自动识别雷达 IP,支持多台雷达同时工作
+    /// 按数据包源地址自动识别雷达 IP,支持多台雷达同时工作。
+    ///
+    /// 只依赖 standalone asio 的**回调式**异步接口(不用协程),
+    /// 因此 C++17 + Ubuntu 20.04 自带的 asio 1.12 即可编译,
+    /// ROS 1 Noetic 与 ROS 2 Foxy 共用同一份实现。
     class C01Driver {
+    public:
+        using PointCloudCallback = std::function<void(const asio::ip::address &lidar_ip, const std::vector<Point> &points)>;
+        using ImuCallback = std::function<void(const asio::ip::address &lidar_ip, const ImuMsg &imu_msg)>;
+
     private:
-        std::atomic<bool> is_running = true;
+        std::atomic<bool> is_running{true};
         asio::ip::address host_ip;
         asio::ip::udp::socket receive_pointcloud_socket;
         asio::ip::udp::socket receive_imu_socket;
-        std::vector<Point> points;
-        std::function<void(const asio::ip::address &lidar_ip, const std::vector<Point> &points)> on_receive_pointcloud;
-        std::function<void(const asio::ip::address &lidar_ip, const ImuMsg &imu_msg)> on_receive_imu;
+
+        // 每个 socket 独立缓冲区/发送端,回调在 io_context 线程内串行执行
+        std::array<uint8_t, 2048> pointcloud_buffer{};
+        std::array<uint8_t, 2048> imu_buffer{};
+        asio::ip::udp::endpoint pointcloud_sender;
+        asio::ip::udp::endpoint imu_sender;
+
+        PointCloudCallback on_receive_pointcloud;
+        ImuCallback on_receive_imu;
+
+        void do_receive_pointcloud();
+
+        void do_receive_imu();
+
+        void handle_pointcloud(const asio::error_code &error_code, std::size_t bytes_transferred);
+
+        void handle_imu(const asio::error_code &error_code, std::size_t bytes_transferred);
 
     public:
         C01Driver(asio::io_context &io_context,
-                     const asio::ip::address &host_ip,
-                     const std::function<void(const asio::ip::address &lidar_ip, const std::vector<Point> &points)> &on_receive_pointcloud,
-                     const std::function<void(const asio::ip::address &lidar_ip, const ImuMsg &imu_msg)> &on_receive_imu);
+                  const asio::ip::address &host_ip,
+                  PointCloudCallback on_receive_pointcloud,
+                  ImuCallback on_receive_imu);
 
         ~C01Driver();
 
         void stop();
-
-        asio::awaitable<void> receive_pointcloud();
-
-        asio::awaitable<void> receive_imu();
     };
 
 }// namespace c01_driver

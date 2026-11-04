@@ -1,8 +1,8 @@
-# SkylandX LiDAR ROS 2 Driver
+# SkylandX LiDAR ROS 1 / ROS 2 Driver
 
 [**English**](README.md) | [简体中文](README.zh-CN.md)
 
-SkylandX C01 / D03 ROS 2 Driver is a lightweight ROS 2 driver package for the SkylandX C01 and D03 solid-state LiDARs. Both models share the same UDP protocol and packet format, so a single driver binary works with either model without a model-selection parameter. The UDP protocol is implemented directly, so no vendor SDK is required, and point clouds / IMU data are published as standard ROS 2 messages.
+SkylandX C01 / D03 Driver is a lightweight driver package for the SkylandX C01 and D03 solid-state LiDARs, **supporting both ROS 1 (Noetic) and ROS 2 (Foxy / Humble / Jazzy)**. Both models share the same UDP protocol and packet format, so a single driver binary works with either model without a model-selection parameter. The UDP protocol is implemented directly, so no vendor SDK is required, and point clouds / IMU data are published as standard ROS messages.
 
   **Features :**
 
@@ -28,42 +28,56 @@ Both models use a 905 nm Class 1 laser, a 200 Hz IMU (3-axis accelerometer + 3-a
 
 ## 1. Preparation
 
-### 1.1 OS requirements
+### 1.1 Supported ROS versions
 
-  * Ubuntu 22.04 for ROS 2 Humble;
-  * Ubuntu 24.04 for ROS 2 Jazzy;
+| ROS version | Distribution | Official OS | Package location | Build tool |
+| ----------- | ------------ | ----------- | ---------------- | ---------- |
+| ROS 1 | Noetic | Ubuntu 20.04 | `ros1/` | `catkin_make` |
+| ROS 2 | Foxy | Ubuntu 20.04 | repository root | `colcon` |
+| ROS 2 | Humble | Ubuntu 22.04 | repository root | `colcon` |
+| ROS 2 | Jazzy | Ubuntu 24.04 | repository root | `colcon` |
 
-  **Tips:**
+> ROS 1 Noetic and ROS 2 Foxy both target Ubuntu 20.04 and can be installed side by side on one machine.
+> Source them in separate terminals (`/opt/ros/noetic/setup.bash` vs `/opt/ros/foxy/setup.bash`) and
+> never source both from the same `~/.bashrc`.
 
-  Colcon is the build tool used in ROS 2.
+### 1.2 Install ROS
 
-  How to install colcon: [Colcon installation instructions](https://docs.ros.org/en/humble/Tutorials/Beginner-Client-Libraries/Colcon-Tutorial.html)
+ROS 1 Noetic (Ubuntu 20.04):
+[ROS Noetic installation instructions](http://wiki.ros.org/noetic/Installation/Ubuntu)
 
-### 1.2 Install ROS 2
+ROS 2 Foxy (Ubuntu 20.04):
+[ROS 2 Foxy installation instructions](https://docs.ros.org/en/foxy/Installation/Ubuntu-Install-Debians.html)
 
-For ROS 2 Humble installation, please refer to:
+ROS 2 Humble (Ubuntu 22.04):
 [ROS 2 Humble installation instructions](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html)
 
-For ROS 2 Jazzy installation, please refer to:
+ROS 2 Jazzy (Ubuntu 24.04):
 [ROS 2 Jazzy installation instructions](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debians.html)
 
-Desktop-Full installation is recommended.
+Desktop-Full (ROS 1) / Desktop (ROS 2) installation is recommended.
 
 ### 1.3 Install dependencies
 
-  * Asio:
+  * Asio (required by both ROS 1 and ROS 2):
 
 ```shell
 sudo apt install libasio-dev
 ```
 
-  * Python packages for the recording tool (`rclpy` comes with ROS 2):
+  * colcon, the ROS 2 build tool:
+
+```shell
+sudo apt install python3-colcon-common-extensions
+```
+
+  * Python packages for the recording tool (`rclpy` comes with ROS 2; ROS 2 only):
 
 ```shell
 pip3 install numpy pyyaml
 ```
 
-## 2. Build & Run
+## 2. Build & Run (ROS 2: Foxy / Humble / Jazzy)
 
 ### 2.1 Clone the source code
 
@@ -73,23 +87,24 @@ git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/Skyla
 
   **Note :**
 
-  The ROS package name is still `c01_driver`; the repository is `Skylandx_ros_driver`. Be sure to clone the source code into a '[work_space]/src/' folder (as shown above), otherwise colcon will not find the package.
+  The ROS 2 package lives at the repository root; the package name is still `c01_driver` and the repository is `Skylandx_ros_driver`. Be sure to clone the source code into a `[work_space]/src/` folder (as shown above), otherwise colcon will not find the package.
 
 ### 2.2 Build
 
 ```shell
 cd ~/ws
-source /opt/ros/humble/setup.bash
+source /opt/ros/foxy/setup.bash
 colcon build --packages-select c01_driver --symlink-install
 ```
 
   **Note :**
 
-  For ROS 2 Jazzy, replace `humble` with `jazzy` in the commands above.
+  Use `foxy`, `humble` or `jazzy` in the `source` command depending on your ROS 2 distribution.
+  On ROS 2 Foxy / Ubuntu 20.04 no newer GCC or asio is required: the driver is plain C++17.
 
 ### 2.3 Run
 
-Set `host_ip` in `config/param.yaml` to the IP address of the network interface connected to the LiDAR (see 3.1), then:
+Set `host_ip` in `config/param.yaml` to the IP address of the network interface connected to the LiDAR (see 5.1), then:
 
 ```shell
 source ~/ws/install/setup.bash
@@ -103,7 +118,56 @@ ros2 run c01_driver c01_driver_node --ros-args \
   --params-file ~/ws/src/Skylandx_ros_driver/config/param.yaml
 ```
 
-### 2.4 Published topics
+## 3. Build & Run (ROS 1: Noetic)
+
+### 3.1 Layout
+
+The ROS 1 package lives in the `ros1/` sub-directory and keeps the same package name, `c01_driver`. It **shares the same UDP protocol implementation** (`c01_driver.cpp` / `c01_driver.h`) with the ROS 2 package; only the node layer (publishers, parameters, timers) is rewritten with roscpp.
+
+catkin does not support mixed workspaces, so putting the whole repository into `catkin_ws/src` (which also contains the ament package at the root) fails with *"This workspace contains non-catkin packages…"*. Put **only the `ros1/` directory** into the catkin workspace.
+
+### 3.2 Build
+
+```shell
+# 1) clone the repository anywhere (NOT inside catkin_ws/src)
+git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/Skylandx_ros_driver
+
+# 2) link (or copy) only the ros1 sub-directory into the catkin workspace
+mkdir -p ~/catkin_ws/src
+ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
+#    or: cp -r ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
+
+# 3) build
+cd ~/catkin_ws
+source /opt/ros/noetic/setup.bash
+catkin_make
+```
+
+`ros1/` is a self-contained catkin package (it carries its own copy of `c01_driver.cpp` / `c01_driver.h`, identical to the ROS 2 one), so it can also be copied to another machine on its own.
+
+### 3.3 Run
+
+```shell
+source ~/catkin_ws/devel/setup.bash
+roslaunch c01_driver c01_driver.launch host_ip:=192.168.100.150
+```
+
+The launch file loads `ros1/config/param.yaml` into the node's private namespace, and the `host_ip` / `lidar_topic` / `imu_topic` args override the corresponding entries.
+
+Or use `rosrun` with private parameters:
+
+```shell
+rosrun c01_driver c01_driver_node _host_ip:=192.168.100.150 _lidar_topic:=/Skylandx/lidar
+```
+
+### 3.4 ROS 1 parameter differences
+
+Parameter names are identical to the ROS 2 version (see 5.1). The only differences are:
+
+  * ROS 1 reads `ros1/config/param.yaml` (flat YAML, loaded as private parameters);
+  * ROS 2 reads `config/param.yaml` (`/**/ros__parameters` layout, loaded via `--params-file`).
+
+## 4. Published topics
 
 | Topic              | Type                          | Rate     | Description                                        |
 | ------------------ | ----------------------------- | -------- | -------------------------------------------------- |
@@ -133,30 +197,11 @@ float64 timestamp  # Timestamp of the point, unit: s
 
   Compensate this offset in your system when strict IMU-LiDAR alignment is required.
 
-### 2.5 Package layout
+## 5. Configuration
 
-```text
-Skylandx_ros_driver/
-├── CMakeLists.txt
-├── package.xml
-├── README.md                   # English README (default)
-├── README.zh-CN.md             # Chinese README
-├── record_tool.sh              # Interactive recording / playback tool
-├── config/
-│   └── param.yaml              # Driver parameters
-├── launch/
-│   └── c01_driver.launch.py    # Launch file (loads param.yaml)
-├── src/
-│   ├── c01_driver.cpp/.h       # UDP communication and protocol parsing
-│   └── c01_driver_node.cpp/.h  # ROS 2 node and data publishing
-└── tool/                       # Python helpers for recording / playback
-```
+### 5.1 Driver parameters
 
-## 3. Configuration
-
-### 3.1 Driver parameters
-
-All parameters are defined in `config/param.yaml`:
+All parameters are defined in `config/param.yaml` (for ROS 1 the file is `ros1/config/param.yaml`; parameter names are identical):
 
 | Parameter                     | Description                                                         | Default              |
 | ----------------------------- | ------------------------------------------------------------------- | -------------------- |
@@ -168,7 +213,7 @@ All parameters are defined in `config/param.yaml`:
 | `host_ip`                     | **IP address of the host network interface connected to the LiDAR** | `192.168.100.150`    |
 | `is_topic_name_with_lidar_ip` | Append the LiDAR IP suffix to topic names (multi-LiDAR mode)        | `false`              |
 
-### 3.2 LiDAR IP auto-detection
+### 5.2 LiDAR IP auto-detection
 
 The driver identifies the LiDAR IP from the source address of the received packets, so the LiDAR IP never has to be configured:
 
@@ -188,7 +233,7 @@ The driver identifies the LiDAR IP from the source address of the received packe
 
 5. Multi-LiDAR support: the node keeps an `unordered_map` keyed by LiDAR IP, and each LiDAR has its own publishers. When `is_topic_name_with_lidar_ip` is `true`, topic names get an `_ip1_ip2_ip3_ip4` suffix (for example `/Skylandx/lidar_192_168_100_100`) so that data from different LiDARs can be distinguished.
 
-### 3.3 Multi-LiDAR mode
+### 5.3 Multi-LiDAR mode
 
 To connect more than one LiDAR to the same host:
 
@@ -196,16 +241,20 @@ To connect more than one LiDAR to the same host:
 2. Set `is_topic_name_with_lidar_ip: true` in `config/param.yaml`.
 3. Read each LiDAR's data from the topic with the matching IP suffix.
 
-## 4. Data Recording & Playback
+## 6. Data Recording & Playback
 
 `record_tool.sh` is an interactive tool that covers recording and playback. It starts the driver automatically when needed.
+
+> **`record_tool.sh` currently supports ROS 2 only** (it depends on `rclpy` and `ros2 bag`).
+> On ROS 1, use `rosbag record -O c01.bag /Skylandx/lidar /Skylandx/imu` and
+> `rosbag play c01.bag` instead.
 
 ```shell
 cd ~/ws/src/Skylandx_ros_driver
 ./record_tool.sh
 ```
 
-### 4.1 Main menu
+### 6.1 Main menu
 
 ```text
  1) Data recording (IMU CSV / point cloud rosbag)
@@ -220,7 +269,7 @@ cd ~/ws/src/Skylandx_ros_driver
 
 All recorded data is saved in the `record/` directory, which is ignored by `.gitignore`.
 
-### 4.2 Recording
+### 6.2 Recording
 
 The recording menu detects the driver automatically and starts it if it is not running (the log is written to `/tmp/c01_driver_auto.log`). Supported modes:
 
@@ -229,7 +278,7 @@ The recording menu detects the driver automatically and starts it if it is not r
   * **Point cloud + IMU** → rosbag;
   * **Pose tag** → optionally mark the device pose (upright / side / upside down) while recording a rosbag. The tag is written to `pose_info.yaml` inside the bag directory, and can also be added afterwards.
 
-### 4.3 rosbag playback
+### 6.3 rosbag playback
 
 Replay any rosbag in `record/` for offline validation:
 
@@ -237,7 +286,7 @@ Replay any rosbag in `record/` for offline validation:
   * playback rate (0.5×, 2.0×, ...) and loop playback;
   * when the driver is running, topics are remapped to `/Skylandx/bag/*` by default so that playback and live data do not interfere with each other.
 
-### 4.4 Helper scripts
+### 6.4 Helper scripts
 
 | Script                                      | Description                                                         |
 | ------------------------------------------- | ------------------------------------------------------------------- |
@@ -246,31 +295,70 @@ Replay any rosbag in `record/` for offline validation:
 | `pose_utils.py`                             | Shared pose detection helpers                                       |
 | `bag_utils.py`                              | rosbag2 reader (sqlite3 + CDR, no extra dependencies)               |
 
-## 5. FAQ
+## 7. FAQ
 
-### 5.1 No point cloud is displayed in RViz
+### 7.1 No point cloud is displayed in RViz
 
 Check the "Fixed Frame" field in the RViz "Global Options" panel. Set it to `c01_frame` (or the value of `lidar_frame`), and make sure a `PointCloud2` display is subscribed to `/Skylandx/lidar`.
 
-### 5.2 No data is received from the LiDAR
+### 7.2 No data is received from the LiDAR
 
   * Make sure `host_ip` is the IP address of the network interface connected to the LiDAR, not `127.0.0.1`.
   * Make sure the host and the LiDAR are in the same subnet.
   * Check that UDP ports 56301 (point cloud) and 56401 (IMU) are not blocked by a firewall.
 
-### 5.3 Data from multiple LiDARs is mixed on the same topics
+### 7.3 Data from multiple LiDARs is mixed on the same topics
 
 Set `is_topic_name_with_lidar_ip: true` in `config/param.yaml`. Each LiDAR then publishes to its own topics with an `_ip1_ip2_ip3_ip4` suffix, for example `/Skylandx/lidar_192_168_100_100`.
 
-### 5.4 `record_tool.sh` reports that no ROS 2 environment is found
+### 7.4 `record_tool.sh` reports that no ROS 2 environment is found
 
 Source a ROS 2 environment before running the script, or make sure ROS 2 is installed in `/opt/ros/humble`, `/opt/ros/jazzy` or `/opt/ros/rolling`.
 
-### 5.5 What is the shape of the LiDAR scan pattern?
+### 7.5 What is the shape of the LiDAR scan pattern?
 
 The scan stripes are vertical. Some SLAM algorithms assume horizontal scan lines or a specific point-cloud distribution, so they may need targeted adaptation for this vertical pattern.
 
-## 6. License
+### 7.6 ROS 1 build fails with `This workspace contains non-catkin packages`
+
+catkin does not support mixed workspaces. This means the whole repository (including the ROS 2 ament package at the root) was placed in `catkin_ws/src`. Put only the `ros1/` directory there:
+
+```shell
+ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/c01_driver
+```
+
+### 7.7 The ROS 1 node exits immediately with `bind: Cannot assign requested address`
+
+`host_ip` must be an address that actually exists on the host and is on the same subnet as the LiDAR. Binding the UDP sockets fails when it is set to `127.0.0.1` or to an address the machine does not own. Check `ip addr`, then update `ros1/config/param.yaml` or pass `roslaunch ... host_ip:=...`.
+
+## Appendix: package layout
+
+```text
+Skylandx_ros_driver/
+├── CMakeLists.txt              # ROS 2 (ament) build script
+├── package.xml                 # ROS 2 package manifest
+├── README.md                   # English README (default)
+├── README.zh-CN.md             # Chinese README
+├── record_tool.sh              # Interactive recording / playback tool (ROS 2)
+├── config/
+│   └── param.yaml              # ROS 2 driver parameters
+├── launch/
+│   └── c01_driver.launch.py    # ROS 2 launch file
+├── src/
+│   ├── c01_driver.cpp/.h       # UDP communication and protocol parsing (shared)
+│   └── c01_driver_node.cpp/.h  # ROS 2 node and data publishing
+├── ros1/                       # ROS 1 (catkin) package, self-contained
+│   ├── CMakeLists.txt
+│   ├── package.xml
+│   ├── config/param.yaml       # ROS 1 driver parameters
+│   ├── launch/c01_driver.launch
+│   └── src/
+│       ├── c01_driver.cpp/.h   # copy of the shared UDP implementation
+│       └── c01_driver_node.cpp # ROS 1 node
+└── tool/                       # Python helpers for recording / playback
+```
+
+## 8. License
 
 This project is released under the **MIT License**.
 

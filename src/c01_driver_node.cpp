@@ -64,8 +64,8 @@ namespace c01_driver {
             }
         }
         sensor_msgs::msg::PointCloud2 msg;
-        msg.header.stamp.sec = std::floor(timestamp);
-        msg.header.stamp.nanosec = static_cast<uint32_t>((timestamp - msg.header.stamp.sec) * 1e9);
+        msg.header.stamp.sec = static_cast<int32_t>(std::floor(timestamp));
+        msg.header.stamp.nanosec = static_cast<uint32_t>((timestamp - std::floor(timestamp)) * 1e9);
         msg.header.frame_id = frame_id;
         msg.width = points_to_publish.size();
         msg.height = 1;
@@ -120,8 +120,8 @@ namespace c01_driver {
     void LidarPublisher::publish_imu(const std::string &frame_id) const {
         for (const auto &imu: imu_to_publish) {
             sensor_msgs::msg::Imu msg;
-            msg.header.stamp.sec = std::floor(imu.timestamp);
-            msg.header.stamp.nanosec = static_cast<uint32_t>((imu.timestamp - msg.header.stamp.sec) * 1e9);
+            msg.header.stamp.sec = static_cast<int32_t>(std::floor(imu.timestamp));
+            msg.header.stamp.nanosec = static_cast<uint32_t>((imu.timestamp - std::floor(imu.timestamp)) * 1e9);
             msg.header.frame_id = frame_id;
             msg.angular_velocity.x = imu.angular_velocity_x;
             msg.angular_velocity.y = imu.angular_velocity_y;
@@ -136,13 +136,15 @@ namespace c01_driver {
 
     C01DriverNode::C01DriverNode(const rclcpp::NodeOptions &options)
         : Node("c01_driver_node", options) {
-        std::string lidar_topic = declare_parameter<std::string>("lidar_topic");
-        std::string lidar_frame = declare_parameter<std::string>("lidar_frame");
-        std::string imu_topic = declare_parameter<std::string>("imu_topic");
-        std::string imu_frame = declare_parameter<std::string>("imu_frame");
-        std::string host_ip = declare_parameter<std::string>("host_ip");
-        double lidar_publish_time_interval = declare_parameter<double>("lidar_publish_time_interval");
-        bool is_topic_name_with_lidar_ip = declare_parameter<bool>("is_topic_name_with_lidar_ip");
+        // 显式给出默认值:Foxy 的 declare_parameter 在此场景下更稳妥,
+        // 且未加载 yaml 时也能直接启动
+        std::string lidar_topic = declare_parameter<std::string>("lidar_topic", "/Skylandx/lidar");
+        std::string lidar_frame = declare_parameter<std::string>("lidar_frame", "c01_frame");
+        std::string imu_topic = declare_parameter<std::string>("imu_topic", "/Skylandx/imu");
+        std::string imu_frame = declare_parameter<std::string>("imu_frame", "imu_frame");
+        std::string host_ip = declare_parameter<std::string>("host_ip", "192.168.100.150");
+        double lidar_publish_time_interval = declare_parameter<double>("lidar_publish_time_interval", 0.1);
+        bool is_topic_name_with_lidar_ip = declare_parameter<bool>("is_topic_name_with_lidar_ip", false);
         if (!is_topic_name_with_lidar_ip) {
             lidar_publisher.make_sure_init(*this, lidar_topic, imu_topic);
         }
@@ -172,7 +174,7 @@ namespace c01_driver {
                     mutex.unlock();
                 });
         if (is_topic_name_with_lidar_ip) {
-            publish_pointcloud_timer = rclcpp::create_timer(this, get_clock(), std::chrono::duration<double, std::ratio<1, 1>>(lidar_publish_time_interval), [this, lidar_topic, imu_topic, lidar_frame]() {
+            publish_pointcloud_timer = create_wall_timer(std::chrono::duration<double>(lidar_publish_time_interval), [this, lidar_topic, imu_topic, lidar_frame]() {
                 mutex.lock();
                 for (auto &[lidar_ip, lidar_publisher]: muti_lidar_publisher) {
                     lidar_publisher.prepare_pointcloud_to_publish();
@@ -189,7 +191,7 @@ namespace c01_driver {
                     lidar_publisher->publish_pointcloud(lidar_frame);
                 }
             });
-            publish_imu_timer = rclcpp::create_timer(this, get_clock(), std::chrono::milliseconds(1), [this, lidar_topic, imu_topic, imu_frame]() {
+            publish_imu_timer = create_wall_timer(std::chrono::milliseconds(1), [this, lidar_topic, imu_topic, imu_frame]() {
                 muti_lidar_publisher_temp.clear();
                 mutex.lock();
                 for (auto &[lidar_ip, lidar_publisher]: muti_lidar_publisher) {
@@ -208,13 +210,13 @@ namespace c01_driver {
                 }
             });
         } else {
-            publish_pointcloud_timer = rclcpp::create_timer(this, get_clock(), std::chrono::duration<double, std::ratio<1, 1>>(lidar_publish_time_interval), [this, lidar_frame]() {
+            publish_pointcloud_timer = create_wall_timer(std::chrono::duration<double>(lidar_publish_time_interval), [this, lidar_frame]() {
                 mutex.lock();
                 lidar_publisher.prepare_pointcloud_to_publish();
                 mutex.unlock();
                 lidar_publisher.publish_pointcloud(lidar_frame);
             });
-            publish_imu_timer = rclcpp::create_timer(this, get_clock(), std::chrono::milliseconds(1), [this, imu_frame]() {
+            publish_imu_timer = create_wall_timer(std::chrono::milliseconds(1), [this, imu_frame]() {
                 mutex.lock();
                 lidar_publisher.prepare_imu_to_publish();
                 mutex.unlock();
