@@ -1,4 +1,4 @@
-﻿/**
+/**
  * This file is part of SkylandX driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
@@ -9,8 +9,10 @@
  */
 
 #include <cmath>
+#include <cstdio>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -199,7 +201,8 @@ namespace skylandx_ros_driver {
             if (!is_topic_name_with_lidar_ip) {
                 lidar_publisher.make_sure_init(node, lidar_topic, imu_topic);
             }
-            driver = std::make_unique<skylandx_ros_driver::skylandx_driver>(
+            try {
+                driver = std::make_unique<skylandx_ros_driver::skylandx_driver>(
                     io_context,
                     asio::ip::make_address(host_ip),
                     // 点云回调:按雷达 IP 分发到对应发布器(单雷达模式固定用 lidar_publisher)
@@ -222,6 +225,14 @@ namespace skylandx_ros_driver {
                             lidar_publisher.on_receive_imu(imu_msg);
                         }
                     });
+            } catch (const std::exception &error) {
+                // host_ip 不是本机网卡地址时 bind 会抛异常;转成带上下文的错误,
+                // 由 main 记录日志并返回非零退出码,避免直接 terminate / core dump
+                throw std::runtime_error(
+                        std::string("failed to start skylandx driver: ") + error.what() +
+                        " | host_ip='" + host_ip +
+                        "' must be an address of a local network interface (check `ip addr`)");
+            }
 
             if (is_topic_name_with_lidar_ip) {
                 publish_pointcloud_timer = node.createTimer(
@@ -303,7 +314,15 @@ namespace skylandx_ros_driver {
 
 int main(int argc, char **argv) {
     ros::init(argc, argv, "skylandx_ros_driver");
-    skylandx_ros_driver::skylandx_driver_node node;
-    ros::spin();
+    try {
+        skylandx_ros_driver::skylandx_driver_node node;
+        ros::spin();
+    } catch (const std::exception &error) {
+        ROS_FATAL("%s", error.what());
+        // 异常路径下 rosconsole 的缓冲可能不会落盘,这里再直接写一次 stderr 兜底
+        std::fprintf(stderr, "[skylandx_ros_driver][FATAL] %s\n", error.what());
+        std::fflush(stderr);
+        return 1;
+    }
     return 0;
 }

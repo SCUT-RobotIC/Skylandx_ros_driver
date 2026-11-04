@@ -1,4 +1,4 @@
-﻿/**
+/**
  * This file is part of SkylandX driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
@@ -6,6 +6,9 @@
  */
 
 #include "skylandx_ros_driver_node.h"
+
+#include <stdexcept>
+#include <string>
 
 namespace skylandx_ros_driver {
 
@@ -148,7 +151,8 @@ namespace skylandx_ros_driver {
         if (!is_topic_name_with_lidar_ip) {
             lidar_publisher.make_sure_init(*this, lidar_topic, imu_topic);
         }
-        driver = std::make_unique<skylandx_ros_driver::skylandx_driver>(
+        try {
+            driver = std::make_unique<skylandx_ros_driver::skylandx_driver>(
                 io_context,
                 asio::ip::make_address(host_ip),
                 // 点云回调:按雷达 IP 分发到对应发布器(单雷达模式固定用 lidar_publisher)
@@ -173,6 +177,14 @@ namespace skylandx_ros_driver {
                     }
                     mutex.unlock();
                 });
+        } catch (const std::exception &error) {
+            // host_ip 不是本机网卡地址时 bind 会抛异常;转成带上下文的错误,
+            // 由 main 记录日志并返回非零退出码,避免直接 terminate / core dump
+            throw std::runtime_error(
+                    std::string("failed to start skylandx driver: ") + error.what() +
+                    " | host_ip='" + host_ip +
+                    "' must be an address of a local network interface (check `ip addr`)");
+        }
         if (is_topic_name_with_lidar_ip) {
             publish_pointcloud_timer = create_wall_timer(std::chrono::duration<double>(lidar_publish_time_interval), [this, lidar_topic, imu_topic, lidar_frame]() {
                 mutex.lock();
