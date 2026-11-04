@@ -89,7 +89,7 @@ git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/skyla
 
   **Note :**
 
-  The ROS 2 package lives at the repository root. Its name is all lower case — `skylandx_ros_driver` — while the repository itself is `Skylandx_ros_driver`. Be sure to clone the source code into a `[work_space]/src/` folder (as shown above), otherwise colcon will not find the package.
+  The ROS 2 package lives at the repository root. Its name is all lower case — `skylandx_ros_driver` — while the GitHub repository itself is still `Skylandx_ros_driver`. Be sure to clone the source code into a `[work_space]/src/` folder (as shown above), otherwise colcon will not find the package.
 
 ### 2.2 Build
 

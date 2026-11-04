@@ -1,5 +1,5 @@
 ﻿/**
- * This file is part of Skylandx driver.
+ * This file is part of SkylandX driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
@@ -134,7 +134,7 @@ namespace skylandx_ros_driver {
         }
     }
 
-    SkylandxDriverNode::SkylandxDriverNode(const rclcpp::NodeOptions &options)
+    skylandx_driver_node::skylandx_driver_node(const rclcpp::NodeOptions &options)
         : Node("skylandx_ros_driver", options) {
         // 显式给出默认值:Foxy 的 declare_parameter 在此场景下更稳妥,
         // 且未加载 yaml 时也能直接启动
@@ -148,7 +148,7 @@ namespace skylandx_ros_driver {
         if (!is_topic_name_with_lidar_ip) {
             lidar_publisher.make_sure_init(*this, lidar_topic, imu_topic);
         }
-        driver = std::make_unique<skylandx_ros_driver::SkylandxDriver>(
+        driver = std::make_unique<skylandx_ros_driver::skylandx_driver>(
                 io_context,
                 asio::ip::make_address(host_ip),
                 // 点云回调:按雷达 IP 分发到对应发布器(单雷达模式固定用 lidar_publisher)
@@ -228,7 +228,7 @@ namespace skylandx_ros_driver {
         });
     }
 
-    SkylandxDriverNode::~SkylandxDriverNode() {
+    skylandx_driver_node::~skylandx_driver_node() {
         if (driver) {
             driver->stop();
         }
@@ -242,4 +242,4 @@ namespace skylandx_ros_driver {
 // Register the component with class_loader.
 // This acts as a sort of entry point, allowing the component to be discoverable when its library
 // is being loaded into a running process.
-RCLCPP_COMPONENTS_REGISTER_NODE(skylandx_ros_driver::SkylandxDriverNode)
+RCLCPP_COMPONENTS_REGISTER_NODE(skylandx_ros_driver::skylandx_driver_node)

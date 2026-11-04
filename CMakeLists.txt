@@ -50,7 +50,7 @@ ament_auto_find_build_dependencies()
 file(GLOB_RECURSE SOURCE src/*.cpp)
 ament_auto_add_library(${PROJECT_NAME} SHARED ${SOURCE})
 rclcpp_components_register_node(${PROJECT_NAME}
-    PLUGIN skylandx_ros_driver::SkylandxDriverNode
+    PLUGIN skylandx_ros_driver::skylandx_driver_node
     EXECUTABLE skylandx_ros_driver_node
 )
 

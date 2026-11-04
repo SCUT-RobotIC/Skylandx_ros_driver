@@ -1,5 +1,5 @@
 ﻿/**
- * This file is part of Skylandx driver.
+ * This file is part of SkylandX driver.
  * Copyright (C) 2025  Yingjie Huang
  * Copyright (C) 2026  SCUT-RobotIC
  * Licensed under the MIT License. See License.txt in the project root for license information.
@@ -164,14 +164,14 @@ namespace skylandx_ros_driver {
         }
     };
 
-    class SkylandxDriverNode {
+    class skylandx_driver_node {
     private:
         ros::NodeHandle node;
         ros::NodeHandle private_node;
         asio::io_context io_context;
         std::mutex mutex;
         std::thread io_thread;
-        std::unique_ptr<skylandx_ros_driver::SkylandxDriver> driver;
+        std::unique_ptr<skylandx_ros_driver::skylandx_driver> driver;
         LidarPublisher lidar_publisher;
         std::unordered_map<asio::ip::address, LidarPublisher, IpAddressHasher> muti_lidar_publisher;
         std::vector<std::pair<asio::ip::address, LidarPublisher *>> muti_lidar_publisher_temp;
@@ -179,7 +179,7 @@ namespace skylandx_ros_driver {
         ros::Timer publish_imu_timer;
 
     public:
-        SkylandxDriverNode() : node(), private_node("~") {
+        skylandx_driver_node() : node(), private_node("~") {
             std::string lidar_topic;
             std::string lidar_frame;
             std::string imu_topic;
@@ -199,7 +199,7 @@ namespace skylandx_ros_driver {
             if (!is_topic_name_with_lidar_ip) {
                 lidar_publisher.make_sure_init(node, lidar_topic, imu_topic);
             }
-            driver = std::make_unique<skylandx_ros_driver::SkylandxDriver>(
+            driver = std::make_unique<skylandx_ros_driver::skylandx_driver>(
                     io_context,
                     asio::ip::make_address(host_ip),
                     // 点云回调:按雷达 IP 分发到对应发布器(单雷达模式固定用 lidar_publisher)
@@ -288,7 +288,7 @@ namespace skylandx_ros_driver {
                      host_ip.c_str(), lidar_topic.c_str(), imu_topic.c_str());
         }
 
-        ~SkylandxDriverNode() {
+        ~skylandx_driver_node() {
             if (driver) {
                 driver->stop();
             }
@@ -303,7 +303,7 @@ namespace skylandx_ros_driver {
 
 int main(int argc, char **argv) {
     ros::init(argc, argv, "skylandx_ros_driver");
-    skylandx_ros_driver::SkylandxDriverNode node;
+    skylandx_ros_driver::skylandx_driver_node node;
     ros::spin();
     return 0;
 }

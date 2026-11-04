@@ -89,7 +89,7 @@ git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/skyla
 
   **注意:**
 
-  ROS 2 包位于仓库根目录,包名为全小写的 `skylandx_ros_driver`(仓库名仍为 `Skylandx_ros_driver`)。请务必将源码克隆到 `[工作空间]/src/` 目录下(如上所示),否则 colcon 将无法找到该包。
+  ROS 2 包位于仓库根目录,包名为全小写的 `skylandx_ros_driver`(GitHub 仓库名仍为 `Skylandx_ros_driver`)。请务必将源码克隆到 `[工作空间]/src/` 目录下(如上所示),否则 colcon 将无法找到该包。
 
 ### 2.2 编译
 
