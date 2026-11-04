@@ -1,8 +1,8 @@
 /**:
     ros__parameters:
-        lidar_topic: /Skylandx/lidar
+        lidar_topic: /skylandx/lidar
         lidar_frame: skylandx_frame
-        imu_topic: /Skylandx/imu
+        imu_topic: /skylandx/imu
         imu_frame: imu_frame
         lidar_publish_time_interval: 0.1
         host_ip: 192.168.100.150

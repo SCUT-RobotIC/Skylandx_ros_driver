@@ -84,19 +84,19 @@ pip3 install numpy pyyaml
 ### 2.1 克隆源码
 
 ```shell
-git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/Skylandx_ros_driver
+git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/skylandx_ros_driver
 ```
 
   **注意:**
 
-  ROS 2 包位于仓库根目录,包名与仓库名相同(`Skylandx_ros_driver`)。请务必将源码克隆到 `[工作空间]/src/` 目录下(如上所示),否则 colcon 将无法找到该包。
+  ROS 2 包位于仓库根目录,包名为全小写的 `skylandx_ros_driver`(仓库名仍为 `Skylandx_ros_driver`)。请务必将源码克隆到 `[工作空间]/src/` 目录下(如上所示),否则 colcon 将无法找到该包。
 
 ### 2.2 编译
 
 ```shell
 cd ~/ws
 source /opt/ros/foxy/setup.bash
-colcon build --packages-select Skylandx_ros_driver --symlink-install
+colcon build --packages-select skylandx_ros_driver --symlink-install
 ```
 
   **注意:**
@@ -110,21 +110,21 @@ colcon build --packages-select Skylandx_ros_driver --symlink-install
 
 ```shell
 source ~/ws/install/setup.bash
-ros2 launch Skylandx_ros_driver skylandx_ros_driver.launch.py
+ros2 launch skylandx_ros_driver skylandx_ros_driver.launch.py
 ```
 
 或直接指定参数文件运行节点:
 
 ```shell
-ros2 run Skylandx_ros_driver skylandx_ros_driver_node --ros-args \
-  --params-file ~/ws/src/Skylandx_ros_driver/config/param.yaml
+ros2 run skylandx_ros_driver skylandx_ros_driver_node --ros-args \
+  --params-file ~/ws/src/skylandx_ros_driver/config/param.yaml
 ```
 
 ## 3. 编译与运行（ROS 1：Noetic）
 
 ### 3.1 目录说明
 
-ROS 1 包位于仓库的 `ros1/` 子目录，包名同样为 `Skylandx_ros_driver`。它与 ROS 2 版本**共用同一套 UDP 协议实现**（`skylandx_ros_driver.cpp` / `skylandx_ros_driver.h`），只有节点层（话题发布、参数读取、定时器）用 roscpp 重写。
+ROS 1 包位于仓库的 `ros1/` 子目录，包名同样为 `skylandx_ros_driver`。它与 ROS 2 版本**共用同一套 UDP 协议实现**（`skylandx_ros_driver.cpp` / `skylandx_ros_driver.h`），只有节点层（话题发布、参数读取、定时器）用 roscpp 重写。
 
 由于 catkin 不支持“混合工作空间”（同一 `src/` 下同时存在 catkin 包与 ament 包会直接报错
 *“This workspace contains non-catkin packages…”*），**不要把整个仓库直接放进 catkin 工作空间的 `src/`**，只放 `ros1/` 目录即可。
@@ -133,12 +133,12 @@ ROS 1 包位于仓库的 `ros1/` 子目录，包名同样为 `Skylandx_ros_drive
 
 ```shell
 # 1) 克隆仓库到任意位置（不要放在 catkin_ws/src 里）
-git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/Skylandx_ros_driver
+git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/skylandx_ros_driver
 
 # 2) 只把 ros1 子目录链接（或复制）进 catkin 工作空间
 mkdir -p ~/catkin_ws/src
-ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
-#   也可以直接复制：cp -r ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
+ln -s ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
+#   也可以直接复制：cp -r ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
 
 # 3) 编译
 cd ~/catkin_ws
@@ -152,7 +152,7 @@ catkin_make
 
 ```shell
 source ~/catkin_ws/devel/setup.bash
-roslaunch Skylandx_ros_driver skylandx_ros_driver.launch host_ip:=192.168.100.150
+roslaunch skylandx_ros_driver skylandx_ros_driver.launch host_ip:=192.168.100.150
 ```
 
 `launch` 文件会把 `ros1/config/param.yaml` 加载到节点的私有命名空间，并用 `host_ip` / `lidar_topic` / `imu_topic` 三个 arg 覆盖其中对应项。
@@ -160,7 +160,7 @@ roslaunch Skylandx_ros_driver skylandx_ros_driver.launch host_ip:=192.168.100.15
 也可以直接用 `rosrun` 传私有参数：
 
 ```shell
-rosrun Skylandx_ros_driver skylandx_ros_driver_node _host_ip:=192.168.100.150 _lidar_topic:=/Skylandx/lidar
+rosrun skylandx_ros_driver skylandx_ros_driver_node _host_ip:=192.168.100.150 _lidar_topic:=/skylandx/lidar
 ```
 
 ### 3.4 ROS 1 参数差异
@@ -176,8 +176,8 @@ rosrun Skylandx_ros_driver skylandx_ros_driver_node _host_ip:=192.168.100.150 _l
 
 | 话题               | 类型                       | 频率     | 说明                                      |
 | ------------------ | -------------------------- | -------- | ----------------------------------------- |
-| `/Skylandx/lidar`  | `sensor_msgs/PointCloud2`  | 10 Hz    | 点云,字段 x/y/z/intensity/timestamp      |
-| `/Skylandx/imu`    | `sensor_msgs/Imu`          | ~200 Hz  | 原始 IMU 数据                             |
+| `/skylandx/lidar`  | `sensor_msgs/PointCloud2`  | 10 Hz    | 点云,字段 x/y/z/intensity/timestamp      |
+| `/skylandx/imu`    | `sensor_msgs/Imu`          | ~200 Hz  | 原始 IMU 数据                             |
 
 点云字段如下:
 
@@ -210,9 +210,9 @@ float64 timestamp  # 点时间戳,单位:s
 
 | 参数                          | 说明                                                   | 默认值               |
 | ----------------------------- | ------------------------------------------------------ | -------------------- |
-| `lidar_topic`                 | 点云话题名                                             | `/Skylandx/lidar`    |
+| `lidar_topic`                 | 点云话题名                                             | `/skylandx/lidar`    |
 | `lidar_frame`                 | 点云坐标系                                             | `skylandx_frame`          |
-| `imu_topic`                   | IMU 话题名                                             | `/Skylandx/imu`      |
+| `imu_topic`                   | IMU 话题名                                             | `/skylandx/imu`      |
 | `imu_frame`                   | IMU 坐标系                                             | `imu_frame`          |
 | `lidar_publish_time_interval` | 点云发布周期,单位:s                                   | `0.1`                |
 | `host_ip`                     | **与雷达相连网卡的主机 IP**                            | `192.168.100.150`    |
@@ -236,7 +236,7 @@ float64 timestamp  # 点时间戳,单位:s
 
 4. 驱动将 `sender_endpoint.address()`(即数据包的源 IP,也就是雷达的 IP)作为雷达 IP 传入回调。也就是说,**驱动不需要预先知道雷达 IP,收到的第一帧数据即可自动识别**。
 
-5. 多雷达支持:节点以雷达 IP 为 key 维护一个 `unordered_map`,每台雷达对应一个独立的发布者。若开启 `is_topic_name_with_lidar_ip`,话题名会自动附加 `_ip1_ip2_ip3_ip4` 后缀(如 `/Skylandx/lidar_192_168_100_100`),以区分多台雷达的数据。
+5. 多雷达支持:节点以雷达 IP 为 key 维护一个 `unordered_map`,每台雷达对应一个独立的发布者。若开启 `is_topic_name_with_lidar_ip`,话题名会自动附加 `_ip1_ip2_ip3_ip4` 后缀(如 `/skylandx/lidar_192_168_100_100`),以区分多台雷达的数据。
 
 ### 5.3 多雷达模式
 
@@ -251,11 +251,11 @@ float64 timestamp  # 点时间戳,单位:s
 `record_tool.sh` 是覆盖录制与回放的交互式工具,需要时会自动启动驱动。
 
 > **注意：`record_tool.sh` 目前只支持 ROS 2**（依赖 `rclpy` 与 `ros2 bag`）。
-> ROS 1 下请直接用 `rosbag record -O skylandx.bag /Skylandx/lidar /Skylandx/imu` 录制，
+> ROS 1 下请直接用 `rosbag record -O skylandx.bag /skylandx/lidar /skylandx/imu` 录制，
 > `rosbag play skylandx.bag` 回放。
 
 ```shell
-cd ~/ws/src/Skylandx_ros_driver
+cd ~/ws/src/skylandx_ros_driver
 ./record_tool.sh
 ```
 
@@ -285,7 +285,7 @@ cd ~/ws/src/Skylandx_ros_driver
 
   * 话题选择:全部 / 仅 IMU / 仅点云;
   * 倍速播放(0.5×、2.0× 等)与循环播放;
-  * 驱动运行时自动将话题重映射到 `/Skylandx/bag/*`,与实时数据并存且互不干扰。
+  * 驱动运行时自动将话题重映射到 `/skylandx/bag/*`,与实时数据并存且互不干扰。
 
 ### 6.4 工具脚本
 
@@ -300,7 +300,7 @@ cd ~/ws/src/Skylandx_ros_driver
 
 ### 7.1 RViz 中没有点云显示
 
-检查 RViz "Global Options" 面板中的 "Fixed Frame" 是否设置为 `skylandx_frame`(或 `lidar_frame` 的值),并确认已添加订阅 `/Skylandx/lidar` 的 `PointCloud2` 显示项。
+检查 RViz "Global Options" 面板中的 "Fixed Frame" 是否设置为 `skylandx_frame`(或 `lidar_frame` 的值),并确认已添加订阅 `/skylandx/lidar` 的 `PointCloud2` 显示项。
 
 ### 7.2 收不到雷达数据
 
@@ -310,7 +310,7 @@ cd ~/ws/src/Skylandx_ros_driver
 
 ### 7.3 多台雷达的数据混在同一话题
 
-在 `config/param.yaml` 中设置 `is_topic_name_with_lidar_ip: true`。此后每台雷达分别发布到带 `_ip1_ip2_ip3_ip4` 后缀的话题,例如 `/Skylandx/lidar_192_168_100_100`。
+在 `config/param.yaml` 中设置 `is_topic_name_with_lidar_ip: true`。此后每台雷达分别发布到带 `_ip1_ip2_ip3_ip4` 后缀的话题,例如 `/skylandx/lidar_192_168_100_100`。
 
 ### 7.4 `record_tool.sh` 提示未找到 ROS2 环境
 
@@ -325,7 +325,7 @@ cd ~/ws/src/Skylandx_ros_driver
 catkin 不支持混合工作空间。说明整个仓库（含根目录的 ROS 2 ament 包）被放进了 `catkin_ws/src`。请只把 `ros1/` 目录放进 catkin 工作空间：
 
 ```shell
-ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
+ln -s ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
 ```
 
 ### 7.7 ROS 1 下节点启动即退出 / 报 `bind: Cannot assign requested address`
@@ -347,7 +347,7 @@ grep noetic install/setup.bash   # 应该没有任何输出
 ## 附录：目录结构
 
 ```text
-Skylandx_ros_driver/
+skylandx_ros_driver/
 ├── CMakeLists.txt              # ROS 2 (ament) 构建脚本
 ├── package.xml                 # ROS 2 包描述
 ├── README.md                   # 英文 README(GitHub 默认显示)

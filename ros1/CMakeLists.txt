@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.10)
-project(Skylandx_ros_driver)
+project(skylandx_ros_driver)
 
 ## C++17: 与 ROS 2 版本共用同一份 UDP 核心实现(不使用协程)
 set(CMAKE_CXX_STANDARD 17)

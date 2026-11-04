@@ -84,19 +84,19 @@ pip3 install numpy pyyaml
 ### 2.1 Clone the source code
 
 ```shell
-git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/Skylandx_ros_driver
+git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/ws/src/skylandx_ros_driver
 ```
 
   **Note :**
 
-  The ROS 2 package lives at the repository root and shares the repository name (`Skylandx_ros_driver`). Be sure to clone the source code into a `[work_space]/src/` folder (as shown above), otherwise colcon will not find the package.
+  The ROS 2 package lives at the repository root. Its name is all lower case — `skylandx_ros_driver` — while the repository itself is `Skylandx_ros_driver`. Be sure to clone the source code into a `[work_space]/src/` folder (as shown above), otherwise colcon will not find the package.
 
 ### 2.2 Build
 
 ```shell
 cd ~/ws
 source /opt/ros/foxy/setup.bash
-colcon build --packages-select Skylandx_ros_driver --symlink-install
+colcon build --packages-select skylandx_ros_driver --symlink-install
 ```
 
   **Note :**
@@ -110,21 +110,21 @@ Set `host_ip` in `config/param.yaml` to the IP address of the network interface 
 
 ```shell
 source ~/ws/install/setup.bash
-ros2 launch Skylandx_ros_driver skylandx_ros_driver.launch.py
+ros2 launch skylandx_ros_driver skylandx_ros_driver.launch.py
 ```
 
 Or run the node directly with a parameter file:
 
 ```shell
-ros2 run Skylandx_ros_driver skylandx_ros_driver_node --ros-args \
-  --params-file ~/ws/src/Skylandx_ros_driver/config/param.yaml
+ros2 run skylandx_ros_driver skylandx_ros_driver_node --ros-args \
+  --params-file ~/ws/src/skylandx_ros_driver/config/param.yaml
 ```
 
 ## 3. Build & Run (ROS 1: Noetic)
 
 ### 3.1 Layout
 
-The ROS 1 package lives in the `ros1/` sub-directory and keeps the same package name, `Skylandx_ros_driver`. It **shares the same UDP protocol implementation** (`skylandx_ros_driver.cpp` / `skylandx_ros_driver.h`) with the ROS 2 package; only the node layer (publishers, parameters, timers) is rewritten with roscpp.
+The ROS 1 package lives in the `ros1/` sub-directory and keeps the same package name, `skylandx_ros_driver`. It **shares the same UDP protocol implementation** (`skylandx_ros_driver.cpp` / `skylandx_ros_driver.h`) with the ROS 2 package; only the node layer (publishers, parameters, timers) is rewritten with roscpp.
 
 catkin does not support mixed workspaces, so putting the whole repository into `catkin_ws/src` (which also contains the ament package at the root) fails with *"This workspace contains non-catkin packages…"*. Put **only the `ros1/` directory** into the catkin workspace.
 
@@ -132,12 +132,12 @@ catkin does not support mixed workspaces, so putting the whole repository into `
 
 ```shell
 # 1) clone the repository anywhere (NOT inside catkin_ws/src)
-git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/Skylandx_ros_driver
+git clone https://github.com/SCUT-RobotIC/Skylandx_ros_driver.git ~/skylandx_ros_driver
 
 # 2) link (or copy) only the ros1 sub-directory into the catkin workspace
 mkdir -p ~/catkin_ws/src
-ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
-#    or: cp -r ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
+ln -s ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
+#    or: cp -r ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
 
 # 3) build
 cd ~/catkin_ws
@@ -151,7 +151,7 @@ catkin_make
 
 ```shell
 source ~/catkin_ws/devel/setup.bash
-roslaunch Skylandx_ros_driver skylandx_ros_driver.launch host_ip:=192.168.100.150
+roslaunch skylandx_ros_driver skylandx_ros_driver.launch host_ip:=192.168.100.150
 ```
 
 The launch file loads `ros1/config/param.yaml` into the node's private namespace, and the `host_ip` / `lidar_topic` / `imu_topic` args override the corresponding entries.
@@ -159,7 +159,7 @@ The launch file loads `ros1/config/param.yaml` into the node's private namespace
 Or use `rosrun` with private parameters:
 
 ```shell
-rosrun Skylandx_ros_driver skylandx_ros_driver_node _host_ip:=192.168.100.150 _lidar_topic:=/Skylandx/lidar
+rosrun skylandx_ros_driver skylandx_ros_driver_node _host_ip:=192.168.100.150 _lidar_topic:=/skylandx/lidar
 ```
 
 ### 3.4 ROS 1 parameter differences
@@ -175,8 +175,8 @@ Parameter names are identical to the ROS 2 version (see 5.1). The only differenc
 
 | Topic              | Type                          | Rate     | Description                                        |
 | ------------------ | ----------------------------- | -------- | -------------------------------------------------- |
-| `/Skylandx/lidar`  | `sensor_msgs/PointCloud2`     | 10 Hz    | Point cloud; fields x/y/z/intensity/timestamp      |
-| `/Skylandx/imu`    | `sensor_msgs/Imu`             | ~200 Hz  | Raw IMU data                                       |
+| `/skylandx/lidar`  | `sensor_msgs/PointCloud2`     | 10 Hz    | Point cloud; fields x/y/z/intensity/timestamp      |
+| `/skylandx/imu`    | `sensor_msgs/Imu`             | ~200 Hz  | Raw IMU data                                       |
 
 The point cloud fields are as follows:
 
@@ -209,9 +209,9 @@ All parameters are defined in `config/param.yaml` (for ROS 1 the file is `ros1/c
 
 | Parameter                     | Description                                                         | Default              |
 | ----------------------------- | ------------------------------------------------------------------- | -------------------- |
-| `lidar_topic`                 | Topic name of the point cloud                                       | `/Skylandx/lidar`    |
+| `lidar_topic`                 | Topic name of the point cloud                                       | `/skylandx/lidar`    |
 | `lidar_frame`                 | Frame ID of the point cloud                                         | `skylandx_frame`          |
-| `imu_topic`                   | Topic name of the IMU data                                          | `/Skylandx/imu`      |
+| `imu_topic`                   | Topic name of the IMU data                                          | `/skylandx/imu`      |
 | `imu_frame`                   | Frame ID of the IMU data                                            | `imu_frame`          |
 | `lidar_publish_time_interval` | Publishing period of the point cloud, unit: s                       | `0.1`                |
 | `host_ip`                     | **IP address of the host network interface connected to the LiDAR** | `192.168.100.150`    |
@@ -235,7 +235,7 @@ The driver identifies the LiDAR IP from the source address of the received packe
 
 4. The source IP of the packet, `sender_endpoint.address()`, is passed to the callback as the LiDAR IP. In other words, **the driver does not need to know the LiDAR IP in advance; the first received packet is enough to identify it**.
 
-5. Multi-LiDAR support: the node keeps an `unordered_map` keyed by LiDAR IP, and each LiDAR has its own publishers. When `is_topic_name_with_lidar_ip` is `true`, topic names get an `_ip1_ip2_ip3_ip4` suffix (for example `/Skylandx/lidar_192_168_100_100`) so that data from different LiDARs can be distinguished.
+5. Multi-LiDAR support: the node keeps an `unordered_map` keyed by LiDAR IP, and each LiDAR has its own publishers. When `is_topic_name_with_lidar_ip` is `true`, topic names get an `_ip1_ip2_ip3_ip4` suffix (for example `/skylandx/lidar_192_168_100_100`) so that data from different LiDARs can be distinguished.
 
 ### 5.3 Multi-LiDAR mode
 
@@ -250,11 +250,11 @@ To connect more than one LiDAR to the same host:
 `record_tool.sh` is an interactive tool that covers recording and playback. It starts the driver automatically when needed.
 
 > **`record_tool.sh` currently supports ROS 2 only** (it depends on `rclpy` and `ros2 bag`).
-> On ROS 1, use `rosbag record -O skylandx.bag /Skylandx/lidar /Skylandx/imu` and
+> On ROS 1, use `rosbag record -O skylandx.bag /skylandx/lidar /skylandx/imu` and
 > `rosbag play skylandx.bag` instead.
 
 ```shell
-cd ~/ws/src/Skylandx_ros_driver
+cd ~/ws/src/skylandx_ros_driver
 ./record_tool.sh
 ```
 
@@ -288,7 +288,7 @@ Replay any rosbag in `record/` for offline validation:
 
   * topic selection: all topics / IMU only / point cloud only;
   * playback rate (0.5×, 2.0×, ...) and loop playback;
-  * when the driver is running, topics are remapped to `/Skylandx/bag/*` by default so that playback and live data do not interfere with each other.
+  * when the driver is running, topics are remapped to `/skylandx/bag/*` by default so that playback and live data do not interfere with each other.
 
 ### 6.4 Helper scripts
 
@@ -303,7 +303,7 @@ Replay any rosbag in `record/` for offline validation:
 
 ### 7.1 No point cloud is displayed in RViz
 
-Check the "Fixed Frame" field in the RViz "Global Options" panel. Set it to `skylandx_frame` (or the value of `lidar_frame`), and make sure a `PointCloud2` display is subscribed to `/Skylandx/lidar`.
+Check the "Fixed Frame" field in the RViz "Global Options" panel. Set it to `skylandx_frame` (or the value of `lidar_frame`), and make sure a `PointCloud2` display is subscribed to `/skylandx/lidar`.
 
 ### 7.2 No data is received from the LiDAR
 
@@ -313,7 +313,7 @@ Check the "Fixed Frame" field in the RViz "Global Options" panel. Set it to `sky
 
 ### 7.3 Data from multiple LiDARs is mixed on the same topics
 
-Set `is_topic_name_with_lidar_ip: true` in `config/param.yaml`. Each LiDAR then publishes to its own topics with an `_ip1_ip2_ip3_ip4` suffix, for example `/Skylandx/lidar_192_168_100_100`.
+Set `is_topic_name_with_lidar_ip: true` in `config/param.yaml`. Each LiDAR then publishes to its own topics with an `_ip1_ip2_ip3_ip4` suffix, for example `/skylandx/lidar_192_168_100_100`.
 
 ### 7.4 `record_tool.sh` reports that no ROS 2 environment is found
 
@@ -328,7 +328,7 @@ The scan stripes are vertical. Some SLAM algorithms assume horizontal scan lines
 catkin does not support mixed workspaces. This means the whole repository (including the ROS 2 ament package at the root) was placed in `catkin_ws/src`. Put only the `ros1/` directory there:
 
 ```shell
-ln -s ~/Skylandx_ros_driver/ros1 ~/catkin_ws/src/Skylandx_ros_driver
+ln -s ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
 ```
 
 ### 7.7 The ROS 1 node exits immediately with `bind: Cannot assign requested address`
@@ -350,7 +350,7 @@ The same applies to `catkin_make` for ROS 1: build it in a Noetic-only shell.
 ## Appendix: package layout
 
 ```text
-Skylandx_ros_driver/
+skylandx_ros_driver/
 ├── CMakeLists.txt              # ROS 2 (ament) build script
 ├── package.xml                 # ROS 2 package manifest
 ├── README.md                   # English README (default)

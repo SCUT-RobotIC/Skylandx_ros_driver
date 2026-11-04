@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(Skylandx_ros_driver)
+project(skylandx_ros_driver)
 
 ## C++17: ROS 2 Foxy (Ubuntu 20.04, GCC 9) 与 ROS 1 Noetic 均可编译
 set(CMAKE_CXX_STANDARD 17)

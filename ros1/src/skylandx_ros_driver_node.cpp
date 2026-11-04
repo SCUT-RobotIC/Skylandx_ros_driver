@@ -188,9 +188,9 @@ namespace skylandx_ros_driver {
             double lidar_publish_time_interval = 0.1;
             bool is_topic_name_with_lidar_ip = false;
 
-            private_node.param<std::string>("lidar_topic", lidar_topic, "/Skylandx/lidar");
+            private_node.param<std::string>("lidar_topic", lidar_topic, "/skylandx/lidar");
             private_node.param<std::string>("lidar_frame", lidar_frame, "skylandx_frame");
-            private_node.param<std::string>("imu_topic", imu_topic, "/Skylandx/imu");
+            private_node.param<std::string>("imu_topic", imu_topic, "/skylandx/imu");
             private_node.param<std::string>("imu_frame", imu_frame, "imu_frame");
             private_node.param<std::string>("host_ip", host_ip, "192.168.100.150");
             private_node.param<double>("lidar_publish_time_interval", lidar_publish_time_interval, 0.1);
