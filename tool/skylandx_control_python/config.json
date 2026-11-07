@@ -1,0 +1,7 @@
+{
+  "host_ip": "",
+  "target_ip": "",
+  "command_port": 56100,
+  "local_port": 56001,
+  "timeout_seconds": 1.5
+}

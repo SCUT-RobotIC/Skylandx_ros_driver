@@ -5,3 +5,4 @@
 /record/
 __pycache__/
 *.pyc
+/AGENTS.md

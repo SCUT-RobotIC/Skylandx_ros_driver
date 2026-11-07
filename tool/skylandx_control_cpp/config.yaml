@@ -1,0 +1,50 @@
+# SkylandX 控制配置 / Control configuration.
+connection:
+  host_ip: "" # 主机网卡 IPv4 / host interface IPv4
+  target_ip: "" # 雷达 IPv4 / device IPv4
+  command_port: 56100 # 1..65535，雷达控制端口 / device control port
+  local_port: 56001 # 1..65535，主机端口 / host port
+  timeout_ms: 1500 # 1..60000 ms
+
+# type: query | set_network | set_parameters | set_imu_send | save
+# 每次选择一条命令；设置后执行 save 和查询 / Configure, then Save and query.
+commands:
+  query_network:
+    type: query # 0x0101
+    keys: [0x0004, 0x0005, 0x0006, 0x0007, 0x001C] # 参数名或数值 Key 列表 / names or numeric keys
+  query_all:
+    type: query
+    keys: all # all=29 / control=14 / status=15
+  query_control:
+    type: query
+    keys: control
+  query_status:
+    type: query
+    keys: status
+  set_state_receiver:
+    type: set_network # 0x0100；state / pointcloud / imu，选一个组 / select one group
+    state:
+      ip: 192.0.2.10 # 接收端 IPv4，按部署填写 / receiver IPv4
+      host_port: 56201 # 1..65535
+  set_pointcloud_receiver:
+    type: set_network
+    pointcloud:
+      ip: 192.0.2.10 # 接收端 IPv4 / receiver IPv4
+      host_port: 56301 # 1..65535
+  set_imu_receiver:
+    type: set_network
+    imu:
+      ip: 192.0.2.10 # 接收端 IPv4 / receiver IPv4
+      host_port: 56401 # 1..65535
+  imu_on:
+    type: set_imu_send # 0x0100 / Key 0x001C
+    enabled: true # true=1 开/on | false=0 关/off
+  imu_off:
+    type: set_imu_send
+    enabled: false # true=1 | false=0
+  set_parameters:
+    type: set_parameters # 一个字段 / one field: state_receiver | pointcloud_receiver | imu_receiver | imu_send
+    parameters:
+      imu_send: true # false=0 | true=1；接收端字段使用 {ip: IPv4, host_port: 1..65535}
+  save:
+    type: save # 0x0210，空请求体 / empty body

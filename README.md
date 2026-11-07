@@ -103,7 +103,7 @@ Verify the link yourself with:
 
 ```shell
 sudo tcpdump -i <interface> -nn udp port 56300
-# seeing 192.168.100.200.56300 > 192.168.100.150.56301 means the network is fine
+# Captured packets confirm arrival at the NIC; check that firewall rules allow UDP receive ports 56301 (pointcloud) and 56401 (IMU), then check the driver topics.
 ```
 
 These are runtime settings and do not survive a reboot. For a permanent setup use NetworkManager / systemd-networkd for the static IP and add `ip link set <interface> promisc on` to a boot script.
@@ -134,6 +134,41 @@ HOST_IP=192.168.100.150 bash tool/set_skylandx_lidar_ip/run.sh
 ```
 
 When `target_lidar_ip` is blank, the tool discovers a LiDAR and writes its current address back to `config.yaml`; specify the current address when multiple LiDARs are on the network. The tool reports success after the device acknowledges and saves the change. Reboot the LiDAR for the new network settings to take effect, then update the host network and driver `host_ip` as needed.
+
+### Choosing a control tool
+
+Both tools provide the same 29 query keys and four writable fields, with one key per configuration request.
+
+| Item | C++ tool | Python tool |
+|---|---|---|
+| Directory | `tool/skylandx_control_cpp` | `tool/skylandx_control_python` |
+| Dependencies | C++17, CMake, yaml-cpp | Python 3.8+ standard library |
+| Configuration | Named YAML commands and parameters | JSON connection settings and CLI arguments |
+| Write workflow | Invoke configuration, Save and query separately | Automatic query, configure, Save and readback comparison |
+| Result checks | ACK and query-field validation | ACK, value readback and device identity validation |
+| Receiver values | Supply IP and port; final two bytes are 0 | Change IP or port individually; preserve other bytes |
+
+### 1.6 C++ control tool
+
+The [SkylandX C++ tool](tool/skylandx_control_cpp/README.md) provides 29 parameter queries, state/pointcloud/IMU receiver configuration, IMU enable and Save. Each configuration request writes one key; follow it with Save and readback. YAML side comments describe the values.
+
+```sh
+bash tool/skylandx_control_cpp/run.sh --list
+bash tool/skylandx_control_cpp/run.sh --list-parameters
+bash tool/skylandx_control_cpp/run.sh --command query_network
+```
+
+### 1.7 Python parameter configuration tool
+
+The [SkylandX Python tool](tool/skylandx_control_python/README.md) uses Python 3.8+ standard libraries and provides the same 29 query keys and four writable fields. Writes automatically query, configure, Save and compare readback.
+
+```sh
+bash tool/skylandx_control_python/run.sh list
+bash tool/skylandx_control_python/run.sh query
+bash tool/skylandx_control_python/run.sh --dry-run set-imu off
+```
+
+Set the host interface and device IP in the corresponding config.yaml or config.json. Receiver addresses describe data destinations; device IP is read only. See tool READMEs for arguments, sequencing and return codes.
 
 ## 2. Build & Run (ROS 2: Foxy / Humble / Jazzy)
 
@@ -437,6 +472,8 @@ skylandx_ros_driver/
 └── tool/                       # helper scripts
     ├── setup_lidar_net.sh      # configure the host NIC for the LiDAR
     ├── set_skylandx_lidar_ip/  # standalone LiDAR IP configuration utility
+    ├── skylandx_control_cpp/ # standalone UDP control tool with YAML commands
+    ├── skylandx_control_python/ # parameter configuration with automatic Save/readback
     └── *.py                    # recording / playback helpers
 ```
 

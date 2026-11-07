@@ -103,7 +103,7 @@ sudo bash tool/setup_lidar_net.sh <网卡名> 192.168.100.150
 
 ```shell
 sudo tcpdump -i <网卡名> -nn udp port 56300
-# 能看到 192.168.100.200.56300 > 192.168.100.150.56301 就说明通了
+# 看到数据包表示雷达流量已到达网卡；建议检查防火墙规则是否放行 UDP 接收端口 56301（点云）和 56401（IMU），随后检查驱动话题输出
 ```
 
 以上是运行时配置，重启后失效。需要长期生效请用 NetworkManager / systemd-networkd 固化静态 IP，并把 `ip link set <网卡名> promisc on` 加入开机脚本。
@@ -134,6 +134,41 @@ HOST_IP=192.168.100.150 bash tool/set_skylandx_lidar_ip/run.sh
 ```
 
 `target_lidar_ip` 留空时，工具会自动发现一台雷达，并将其当前地址写回 `config.yaml`；网络中有多台雷达时，请填写目标雷达当前地址。工具收到设备确认并成功保存后会报告成功。新网络配置需重启雷达后生效，之后还需按需更新主机网络和驱动的 `host_ip`。
+
+### 控制工具选择
+
+两种工具使用相同的29项查询和4个可写字段，每次配置一个Key。
+
+| 项目 | C++ 工具 | Python 工具 |
+|---|---|---|
+| 目录 | `tool/skylandx_control_cpp` | `tool/skylandx_control_python` |
+| 依赖 | C++17、CMake、yaml-cpp | Python 3.8+ 标准库 |
+| 配置方式 | YAML命令名与参数 | JSON连接配置、命令行参数 |
+| 设置流程 | 分别调用配置、Save和查询 | 自动查询、配置、Save、读回比较 |
+| 结果校验 | ACK及查询字段校验 | ACK校验及设置前后值、设备身份核对 |
+| 接收地址 | IP与端口同时填写，末两字节为0 | IP或端口可单独填写，其余字节沿用原值 |
+
+### 1.6 C++ 控制工具
+
+[SkylandX C++工具](tool/skylandx_control_cpp/README.zh-CN.md) 提供29项参数查询、状态/点云/IMU接收地址配置、IMU使能和Save。配置字段见YAML旁注，每次设置一个Key，随后保存和读回。
+
+```sh
+bash tool/skylandx_control_cpp/run.sh --list
+bash tool/skylandx_control_cpp/run.sh --list-parameters
+bash tool/skylandx_control_cpp/run.sh --command query_network
+```
+
+### 1.7 Python 参数配置工具
+
+[SkylandX Python工具](tool/skylandx_control_python/README.zh-CN.md) 使用Python 3.8+标准库，提供相同的29项查询和4个可写字段，配置自动执行“查询 → 设置 → Save → 读回核对”。
+
+```sh
+bash tool/skylandx_control_python/run.sh list
+bash tool/skylandx_control_python/run.sh query
+bash tool/skylandx_control_python/run.sh --dry-run set-imu off
+```
+
+在相应工具的config.yaml或config.json中填写主机网卡IP和雷达IP。接收地址描述数据接收端，雷达自身IP为只读字段。各命令、组合顺序和返回码见工具README。
 
 ## 2. 编译与运行（ROS 2：Foxy / Humble / Jazzy）
 
@@ -386,7 +421,7 @@ ln -s ~/skylandx_ros_driver/ros1 ~/catkin_ws/src/skylandx_ros_driver
 
 ### 7.7 节点启动即退出 / 报 `bind: Cannot assign requested address`
 
-`host_ip` 必须是本机真实存在、且与雷达同网卡的 IP；填成 `127.0.0.1` 或未配置的地址时，UDP socket 绑定会失败。用 `ip addr` 确认网卡地址后再修改 `ros1/config/param.yaml` / `config/param.yaml`，或通过 `roslaunch ... host_ip:=...`、`--ros-args -p host_ip:=...` 覆盖。
+`host_ip` 必须是主机真实存在、且与雷达同网卡的 IP；填成 `127.0.0.1` 或未配置的地址时，UDP socket 绑定会失败。用 `ip addr` 确认网卡地址后再修改 `ros1/config/param.yaml` / `config/param.yaml`，或通过 `roslaunch ... host_ip:=...`、`--ros-args -p host_ip:=...` 覆盖。
 
 两个版本都会打印带上下文的 FATAL 日志并以非零码退出（不再直接 terminate / core dump），例如：
 
@@ -434,6 +469,8 @@ skylandx_ros_driver/
 └── tool/                       # 辅助脚本
     ├── setup_lidar_net.sh      # 配置主机网卡以接收雷达数据
     ├── set_skylandx_lidar_ip/  # 独立的雷达 IP 配置工具
+    ├── skylandx_control_cpp/ # 独立 UDP 消息工具及 YAML 命令配置
+    ├── skylandx_control_python/ # 参数配置、自动 Save 和读回（Python 3）
     └── *.py                    # 录制 / 回放辅助脚本
 ```
 
