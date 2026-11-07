@@ -108,6 +108,33 @@ sudo tcpdump -i <网卡名> -nn udp port 56300
 
 以上是运行时配置，重启后失效。需要长期生效请用 NetworkManager / systemd-networkd 固化静态 IP，并把 `ip link set <网卡名> promisc on` 加入开机脚本。
 
+### 1.5 修改雷达 IP
+
+独立工具 `tool/set_skylandx_lidar_ip/` 可修改雷达的 IP 地址、子网掩码和网关，并将配置保存到设备。运行前请确保主机与目标雷达接入同一网络，并在 `config/param.yaml` 的 `host_ip` 中配置主机所连接网卡的地址。
+
+编辑 `tool/set_skylandx_lidar_ip/config.yaml`：
+
+```yaml
+target_lidar_ip: 192.168.100.200 # 雷达当前地址；留空则自动发现一台雷达
+new_lidar_ip: 192.168.100.201
+netmask: 255.255.255.0
+gateway: 192.168.100.1
+```
+
+然后运行：
+
+```shell
+bash tool/set_skylandx_lidar_ip/run.sh
+```
+
+脚本会使用 CMake 编译并启动工具。如需指定本次操作使用的主机网卡地址，可设置 `HOST_IP`：
+
+```shell
+HOST_IP=192.168.100.150 bash tool/set_skylandx_lidar_ip/run.sh
+```
+
+`target_lidar_ip` 留空时，工具会自动发现一台雷达，并将其当前地址写回 `config.yaml`；网络中有多台雷达时，请填写目标雷达当前地址。工具收到设备确认并成功保存后会报告成功。新网络配置需重启雷达后生效，之后还需按需更新主机网络和驱动的 `host_ip`。
+
 ## 2. 编译与运行（ROS 2：Foxy / Humble / Jazzy）
 
 ### 2.1 克隆源码
@@ -406,6 +433,7 @@ skylandx_ros_driver/
 │       └── skylandx_ros_driver_node.cpp # ROS 1 节点
 └── tool/                       # 辅助脚本
     ├── setup_lidar_net.sh      # 配置主机网卡以接收雷达数据
+    ├── set_skylandx_lidar_ip/  # 独立的雷达 IP 配置工具
     └── *.py                    # 录制 / 回放辅助脚本
 ```
 

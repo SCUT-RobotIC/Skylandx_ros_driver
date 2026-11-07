@@ -108,6 +108,33 @@ sudo tcpdump -i <interface> -nn udp port 56300
 
 These are runtime settings and do not survive a reboot. For a permanent setup use NetworkManager / systemd-networkd for the static IP and add `ip link set <interface> promisc on` to a boot script.
 
+### 1.5 Change the LiDAR IP
+
+The standalone `tool/set_skylandx_lidar_ip/` utility changes a LiDAR's IP address, subnet mask and gateway, then saves the configuration to the device. Connect the host and target LiDAR to the same network, and set the host interface address in `config/param.yaml` (`host_ip`) before running the tool.
+
+Edit `tool/set_skylandx_lidar_ip/config.yaml`:
+
+```yaml
+target_lidar_ip: 192.168.100.200 # Current address; leave blank to discover a LiDAR
+new_lidar_ip: 192.168.100.201
+netmask: 255.255.255.0
+gateway: 192.168.100.1
+```
+
+Then run:
+
+```shell
+bash tool/set_skylandx_lidar_ip/run.sh
+```
+
+The script builds the utility with CMake and runs it. To use a different host interface address for this operation, set `HOST_IP`:
+
+```shell
+HOST_IP=192.168.100.150 bash tool/set_skylandx_lidar_ip/run.sh
+```
+
+When `target_lidar_ip` is blank, the tool discovers a LiDAR and writes its current address back to `config.yaml`; specify the current address when multiple LiDARs are on the network. The tool reports success after the device acknowledges and saves the change. Reboot the LiDAR for the new network settings to take effect, then update the host network and driver `host_ip` as needed.
+
 ## 2. Build & Run (ROS 2: Foxy / Humble / Jazzy)
 
 ### 2.1 Clone the source code
@@ -409,6 +436,7 @@ skylandx_ros_driver/
 │       └── skylandx_ros_driver_node.cpp # ROS 1 node
 └── tool/                       # helper scripts
     ├── setup_lidar_net.sh      # configure the host NIC for the LiDAR
+    ├── set_skylandx_lidar_ip/  # standalone LiDAR IP configuration utility
     └── *.py                    # recording / playback helpers
 ```
 
