@@ -1,0 +1,7 @@
+# Current IP of the radar to modify. Set this to the device's existing address.
+target_lidar_ip: 192.168.100.200
+
+# Address to apply to the selected radar.
+new_lidar_ip: 192.168.100.201
+netmask: 255.255.255.0
+gateway: 192.168.100.1
