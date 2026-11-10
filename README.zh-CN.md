@@ -474,7 +474,15 @@ skylandx_ros_driver/
     └── *.py                    # 录制 / 回放辅助脚本
 ```
 
-## 8. 许可证
+## 8. 数据集与 Benchmark
+
+我们提供了一个数据集，以及与 Livox MID-360 同场景对比 LiDAR-惯性 SLAM 算法的 benchmark（序列 `01`、`02` 由 MID-360 录制，`03`、`04` 由 SKYLANDX C01 录制）。
+
+- 数据集：<https://drive.google.com/drive/folders/1mxZHNM4_NCcRS3kTVd6HRsK5EZY6UiQu?usp=sharing>
+- Benchmark 仓库：<https://github.com/jimaoo0222/slam_benchmark_v02>
+- Benchmark 网站：<https://jimaoo0222.github.io/slam_benchmark_v02/>
+
+## 9. 许可证
 
 本项目遵循 **MIT License**。
 

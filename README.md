@@ -477,7 +477,15 @@ skylandx_ros_driver/
     └── *.py                    # recording / playback helpers
 ```
 
-## 8. License
+## 8. Dataset & Benchmark
+
+We provide a dataset, and a benchmark that compares LiDAR-inertial SLAM algorithms with the Livox MID-360 on the same scenes (sequences `01` and `02`: MID-360; sequences `03` and `04`: SKYLANDX C01).
+
+- Dataset: <https://drive.google.com/drive/folders/1mxZHNM4_NCcRS3kTVd6HRsK5EZY6UiQu?usp=sharing>
+- Benchmark repository: <https://github.com/jimaoo0222/slam_benchmark_v02>
+- Benchmark website: <https://jimaoo0222.github.io/slam_benchmark_v02/>
+
+## 9. License
 
 This project is released under the **MIT License**.
 
