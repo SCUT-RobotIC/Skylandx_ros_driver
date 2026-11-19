@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <iomanip>
+#include <numeric>
 #include <sstream>
 #include <stdexcept>
 
@@ -23,8 +24,8 @@ uint16_t crc16(const uint8_t* data, std::size_t size) {
 
 // CRC32：使用反射多项式 0xEDB88320，初值及最终异或均为 0xFFFFFFFF。
 // 此处用于控制命令体；空命令体的协议值由组包函数显式写为 0。
-uint32_t crc32(const uint8_t* data, std::size_t size) {
-    uint32_t crc = 0xffffffff;
+uint32_t crc32(const uint8_t* data, std::size_t size, uint32_t initial = 0xffffffff) {
+    uint32_t crc = initial;
     for (std::size_t i = 0; i < size; ++i) {
         crc ^= data[i];
         for (int bit = 0; bit < 8; ++bit) {
@@ -67,7 +68,9 @@ void append_item(Bytes& data, uint16_t key, const Bytes& value) {
 
 // 封装控制头和 CRC / Pack the control header and CRCs.
 Bytes make_packet(uint32_t sequence, uint16_t command, const Bytes& payload) {
-    if (command != kConfigure && command != kQuery && command != kSave) throw std::runtime_error("Command not enabled");
+    if (command != kConfigure && command != kQuery && command != kSave && command != kUpperControl) {
+        throw std::runtime_error("Command not enabled");
+    }
     if (payload.size() > kMaxPacketSize - kHeaderSize) {
         throw std::runtime_error("Control packet exceeds 1400 bytes");
     }
@@ -93,9 +96,48 @@ bool valid_packet(const uint8_t* packet, std::size_t size) {
         return false;
     }
     // 控制包的 CRC32 仅覆盖命令体，不覆盖头部；空命令体要求校验字段为 0。
+    const auto* body = packet + kHeaderSize;
     const auto payload_size = size - kHeaderSize;
-    return read_u32(packet + 20) ==
-           (payload_size == 0 ? 0 : crc32(packet + kHeaderSize, payload_size));
+    const auto expected = read_u32(packet + 20);
+    const auto standard = crc32(body, payload_size);
+    if (expected == standard) return true;
+
+    // 实测顶部 ACK 的 CRC32 加入最后一个字节两次，内层求和少算一个字节。
+    return payload_size > 0 && read_u16(packet + 8) == kUpperControl && packet[10] == 1 && packet[11] == 1 &&
+           expected == crc32(body + payload_size - 1, 1, ~standard) &&
+           ((valid_upper_ack_header(body, payload_size) && upper_checksum_matches(body, payload_size, true)) ||
+            !upper_error(body, payload_size).empty());
+}
+
+bool valid_upper_ack_header(const uint8_t* body, std::size_t size) {
+    if (size != 32 && size != 34 && size != 545) return false;
+    if (read_u32(body) != 0x02020202 || read_u16(body + 4) != size) return false;
+    switch (body[28]) {
+        case 0:  // 写入
+        case 2:  // 保存
+            return size == 34;
+        case 1: return size == 545;  // 读取
+        case 6: return size == 32;   // 执行
+        default: return false;
+    }
+}
+
+bool upper_checksum_matches(const uint8_t* body, std::size_t size, bool single_byte_short) {
+    const auto excluded = single_byte_short ? 3u : 2u;
+    if (size < excluded) return false;
+    const auto sum = std::accumulate(body, body + size - excluded, 0u);
+    return read_u16(body + size - 2) == static_cast<uint16_t>(sum);
+}
+
+std::string upper_error(const uint8_t* body, std::size_t size) {
+    if (size == 1) return "Upper command returned status 0x" + hex(body, size);
+    if (size == 14 || size == 15) {
+        const std::string text(reinterpret_cast<const char*>(body), size);
+        if (text == "RECEIVE TIMEOU" || text == "RECEIVE TIMEOUT") {
+            return "Device reported an upper receive timeout";
+        }
+    }
+    return {};
 }
 
 std::string hex(const uint8_t* data, std::size_t size) {

@@ -6,14 +6,14 @@ Define parameter queries, receiver destinations, IMU enable and Save in YAML. Re
 
 ## Comparison with the other tool
 
-Both tools provide the same 29 query keys and four writable fields, with one key per configuration request.
+Both tools provide the same 29 general query keys and four general writable fields. Dedicated commands handle single and dual line operation.
 
 | Item | C++ tool | Python tool |
 |---|---|---|
 | Directory | `tool/skylandx_control_cpp` | `tool/skylandx_control_python` |
 | Dependencies | C++17, CMake, yaml-cpp | Python 3.8+ standard library |
 | Configuration | Named YAML commands and parameters | JSON connection settings and CLI arguments |
-| Write workflow | Invoke configuration, Save and query separately | Automatic query, configure, Save and readback comparison |
+| General parameter writes | Invoke configuration, Save and query separately | Automatic query, configure, Save and readback comparison |
 | Result checks | ACK and query-field validation | ACK, value readback and device identity validation |
 | Receiver values | Supply IP and port; final two bytes are 0 | Change IP or port individually; preserve other bytes |
 
@@ -47,8 +47,28 @@ Set `connection.host_ip` to the host interface and `target_ip` to the device add
 | `imu_off` | `set_imu_send` | `enabled: false`,encoded 0 |
 | `set_parameters` | `set_parameters` | One writable field under `parameters` |
 | `save` | `save` | Empty payload |
+| `query_line_mode` | `query_line_mode` | Read both light channel switches |
+| `set_single_line_0` | `set_line_mode` | `channel0: true`, `channel1: false` |
+| `set_single_line_1` | `set_line_mode` | `channel0: false`, `channel1: true` |
+| `set_dual_line` | `set_line_mode` | `channel0: true`, `channel1: true` |
 
 Queries use `0x0101`, configuration uses `0x0100`, and Save uses `0x0210`. Query keys accept `all/control/status` or a list of names/numeric keys. Receivers encode IPv4, a little-endian u16 host port and two zero bytes. Receiver changes leave the device IP unchanged.
+
+### Single and dual line operation
+
+Set the host and device IPs in YAML. Light channel commands bind to local UDP port 56101 by default. Override it with `local_port` on the command if needed. Query temporarily opens the optical uplink, reads both switches and closes the uplink. Set both booleans explicitly. Turn on one channel for single line operation or both for dual line operation.
+
+```sh
+bash tool/skylandx_control_cpp/run.sh --command query_line_mode
+bash tool/skylandx_control_cpp/run.sh --command set_single_line_1 --dry-run
+bash tool/skylandx_control_cpp/run.sh --command set_single_line_1
+```
+
+The tool reads upper parameter 0, changes only bits 6 and 7, then writes and saves block 0. It applies the settings, reads the switches back and closes the uplink. Save has a timeout of at least 10 seconds. The tool reports `saved_and_read_back` after both switches match and the uplink closes. On failure it identifies the step and attempts to close an uplink that may have opened.
+
+For temporary testing, query and record both switches first. Restore that baseline using the same setting workflow and check `readback`. For a baseline with both channels off, define a `set_line_mode` command with both booleans set to `false`. Observe the sensor to verify actual emission or point cloud changes.
+
+Upper parameter ACKs are checked against both checksums. The tool also accepts firmware replies that count the final byte twice in the outer CRC and omit one byte from the inner sum. It validates the outer CRC of short error replies and reports them as failures.
 
 ### Writable fields
 

@@ -1,7 +1,7 @@
-// 执行流程：选择一条 YAML 命令 → 校验并编码 → 离线预览或单次发送 → 匹配并解析 ACK。
-// 配置之后调用 Save 和查询 / Follow configuration with Save and query.
+// 按 YAML 命令执行通用参数收发或出光通道读写。
 #include "protocol.h"
 #include "parameters.h"
+#include "light_channels.h"
 
 #include <arpa/inet.h>
 #include <poll.h>
@@ -281,19 +281,18 @@ void decode_response(const Request& r, const Bytes& packet) {
     std::cout << "[OK] Command acknowledged by device.\n";
 }
 
-// 唯一会创建 socket 和发送报文的入口，main 在 dry-run 分支返回后才可能进入这里。
-// 发送请求并匹配 ACK / Send a request and match its ACK.
-int execute(const Connection& c, const Request& r, uint32_t sequence, const Bytes& packet) {
-    Socket socket(c.host,c.local_port);
-    socket.send(packet,c.target,c.command_port,c.host);
-    const auto deadline = Clock::now() + std::chrono::milliseconds(c.timeout_ms);
+// 发送请求并匹配 ACK。顶部通道的多步操作复用同一个 socket，逐条匹配序号。
+Bytes exchange_packet(const Connection& c, const Socket& socket, uint16_t command,
+                      uint32_t sequence, const Bytes& packet, int timeout_ms) {
+    socket.send(packet, c.target, c.command_port, c.host);
+    const auto deadline = Clock::now() + std::chrono::milliseconds(timeout_ms);
     unsigned ignored = 0;
     Bytes response;
     sockaddr_in sender{};
     while (receive(socket, deadline, response, sender)) {
         // 先校验完整帧，再读取偏移字段；仅接收对应请求的设备 ACK 和预期源端口。
         if (!skylandx::valid_packet(response.data(), response.size()) || response[10] != 1 ||
-            response[11] != 1 || skylandx::read_u16(response.data() + 8) != r.command ||
+            response[11] != 1 || skylandx::read_u16(response.data() + 8) != command ||
             skylandx::read_u32(response.data() + 4) != sequence ||
             ntohs(sender.sin_port) != c.command_port) {
             ++ignored;
@@ -301,12 +300,56 @@ int execute(const Connection& c, const Request& r, uint32_t sequence, const Byte
         }
         const auto source = ip_string(reinterpret_cast<const uint8_t*>(&sender.sin_addr.s_addr));
         if(source!=c.target) { ++ignored;continue; }
-        decode_response(r,response);return 0;
+        return response;
     }
     // 请求可能已经执行但 ACK 丢失，因此超时只能说明结果未确认，不能声称设备未执行。
-    std::cerr << "[ERROR] ACK timeout; execution result is unconfirmed / 执行结果未确认. Ignored "
-              << ignored << " invalid or unrelated packet(s).\n";
-    return 1;
+    throw std::runtime_error("ACK timeout. Execution result is unconfirmed / 执行结果未确认. Ignored " +
+                             std::to_string(ignored) + " invalid or unrelated packet(s).");
+}
+
+int line_mode(const YAML::Node& node, const Connection& connection, bool dry_run,
+              bool& executing) {
+    const auto type = text(node, "type");
+    std::optional<skylandx::LightChannels> desired;
+    if (type == "set_line_mode") {
+        check_map(node, {"type", "channel0", "channel1", "local_port"}, type);
+        require(node["channel0"].IsScalar() && node["channel1"].IsScalar(),
+                "set_line_mode requires channel0 and channel1 booleans");
+        desired = skylandx::LightChannels{node["channel0"].as<bool>(), node["channel1"].as<bool>()};
+    } else {
+        check_map(node, {"type", "local_port"}, type);
+    }
+    auto c = connection;
+    c.local_port = port(node, "local_port", 56101);
+    if (dry_run) {
+        const auto packet = skylandx::make_packet(1, skylandx::kConfigure,
+                                                  skylandx::make_uplink_request(true));
+        std::cout << "command=" << type << " source=" << c.host << ':' << c.local_port
+                  << " destination=" << c.target << ':' << c.command_port << '\n'
+                  << "packet_hex: " << skylandx::hex(packet) << '\n'
+                  << "steps: open_uplink -> read_parameter_0";
+        if (desired) {
+            std::cout << " -> write_parameter_0 -> save_parameter_0 -> apply_parameters -> readback";
+        }
+        std::cout << " -> close_uplink\n";
+        if (desired) {
+            std::cout << "requested channel0=" << (desired->channel0 ? "on" : "off")
+                      << " channel1=" << (desired->channel1 ? "on" : "off") << '\n';
+        }
+        return 0;
+    }
+    executing = true;
+    Socket socket(c.host, c.local_port);
+    uint32_t sequence = static_cast<uint32_t>(Clock::now().time_since_epoch().count()) ^
+                        static_cast<uint32_t>(getpid());
+    const auto exchange = [&](uint16_t command, const Bytes& payload, int timeout) {
+        ++sequence;
+        const auto request = skylandx::make_packet(sequence, command, payload);
+        const auto ack = exchange_packet(c, socket, command, sequence, request, timeout);
+        return Bytes(ack.begin() + skylandx::kHeaderSize, ack.end());
+    };
+    skylandx::run_light_channels(exchange, c.timeout_ms, desired, std::cout);
+    return 0;
 }
 
 void help(const char* program) {
@@ -314,7 +357,7 @@ void help(const char* program) {
               << " [--config PATH] --command NAME [--dry-run]\n"
               << "  --list       List configured command names and types\n"
               << "  --list-parameters  List all control/status keys and encodings\n"
-              << "  --dry-run    Validate selected command and print packet; no socket is created\n"
+              << "  --dry-run    Validate selected command and preview its packet or steps\n"
               << "  --help, -h   Show this help\n"
               << "Default config: " << SKYLANDX_DEFAULT_CONFIG << '\n';
 }
@@ -361,6 +404,10 @@ int main(int argc, char** argv) {
         const auto selected = commands[command];
         require(selected && selected.IsMap(), "Unknown or invalid command name: " + command);
         const auto c = connection(root["connection"]);
+        const auto type = text(selected, "type");
+        if (type == "query_line_mode" || type == "set_line_mode") {
+            return line_mode(selected, c, dry_run, executing);
+        }
         const auto r = request(selected, c);
         // 预览固定序号便于逐字节对照；发送时结合单调时钟和进程号降低旧 ACK 误匹配概率。
         const uint32_t sequence = dry_run ? 1 :
@@ -376,7 +423,9 @@ int main(int argc, char** argv) {
         std::cout << "parameters:\n" << selected << "\npacket_hex: " << skylandx::hex(packet) << std::endl;
         if (dry_run) return 0;  // 在网络入口前返回，严格保证预览不创建 socket。
         executing = true;
-        return execute(c, r, sequence, packet);
+        Socket socket(c.host, c.local_port);
+        decode_response(r, exchange_packet(c, socket, r.command, sequence, packet, c.timeout_ms));
+        return 0;
     } catch (const YAML::Exception& error) {
         std::cerr << "[ERROR] YAML: " << error.what() << '\n';
         return 2;

@@ -6,14 +6,14 @@ Query and configure LiDAR parameters over UDP using the Python 3.8+ standard lib
 
 ## Comparison with the other tool
 
-Both tools provide the same 29 query keys and four writable fields, with one key per configuration request.
+Both tools provide the same 29 general query keys and four general writable fields. Dedicated commands handle single and dual line operation.
 
 | Item | C++ tool | Python tool |
 |---|---|---|
 | Directory | `tool/skylandx_control_cpp` | `tool/skylandx_control_python` |
 | Dependencies | C++17, CMake, yaml-cpp | Python 3.8+ standard library |
 | Configuration | Named YAML commands and parameters | JSON connection settings and CLI arguments |
-| Write workflow | Invoke configuration, Save and query separately | Automatic query, configure, Save and readback comparison |
+| General parameter writes | Invoke configuration, Save and query separately | Automatic query, configure, Save and readback comparison |
 | Result checks | ACK and query-field validation | ACK, value readback and device identity validation |
 | Receiver values | Supply IP and port; final two bytes are 0 | Change IP or port individually; preserve other bytes |
 
@@ -64,9 +64,27 @@ bash tool/skylandx_control_python/run.sh info
 | `set-receiver imu` | Set the IMU destination | `0x0100` / `0x0007` |
 | `set-imu on/off` | Set IMU enable: 1 for on, 0 for off | `0x0100` / `0x001C` |
 | `save` | Save configuration | `0x0210` |
+| `query-line-mode` | Read both light channel switches | Upper parameter 0 |
+| `set-line-mode` | Set both switches, Save, apply and read back | Upper parameter 0 |
 | `list` | List commands, parameters and access attributes | Offline |
 
 The tool provides 29 query fields and four writable fields. Device IP, netmask and gateway are read-only Key `0x0004`. Keys `0x0005/6/7` describe data destinations.
+
+## Single and dual line operation
+
+Set the host and device IPs in the connection configuration. Use local UDP port 56101 for light channel commands, either in the configuration or with `--local-port 56101` before the subcommand. Query temporarily opens the optical uplink, reads both switches and closes the uplink. Set both channels explicitly with `on` or `off`. Turn on one for single line operation or both for dual line operation.
+
+```sh
+bash tool/skylandx_control_python/run.sh --local-port 56101 query-line-mode
+bash tool/skylandx_control_python/run.sh --local-port 56101 --dry-run set-line-mode --channel0 off --channel1 on
+bash tool/skylandx_control_python/run.sh --local-port 56101 set-line-mode --channel0 off --channel1 on
+```
+
+The tool changes only bits 6 and 7 of upper parameter 0, then writes and saves block 0. It applies the settings, reads the switches back and closes the uplink. Save has a timeout of at least 10 seconds. JSON includes `before`, `requested` and `readback`. It reports `saved_and_read_back` after both switches match and the uplink closes. On failure it identifies the step and attempts to close an uplink that may have opened.
+
+For temporary testing, query and record both switches first. Restore those values with `set-line-mode` and check `readback`. Observe the sensor to verify actual emission or point cloud changes.
+
+Upper parameter ACKs are checked against both checksums. The tool also accepts firmware replies that count the final byte twice in the outer CRC and omit one byte from the inner sum. It validates the outer CRC of short error replies and reports them as failures.
 
 ## Query parameters
 
@@ -134,6 +152,8 @@ Global options precede the subcommand: `--config PATH`, `--host IPv4`, `--target
 | `set-receiver` | `stream; --ip IPv4; --port 1..65535` | stream: state / pointcloud / imu; --ip or --port required |
 | `set-imu` | `state` | on / off (required) |
 | `save` | `—` | — |
+| `query-line-mode` | `—` | — |
+| `set-line-mode` | `--channel0`, `--channel1` | Both required, each `on/off` |
 | `list` | `—` | — |
 
 ### All query fields

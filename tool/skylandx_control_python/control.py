@@ -16,6 +16,12 @@ import sys
 import time
 
 QUERY, CONFIGURE, SAVE = 0x0101, 0x0100, 0x0210
+UPPER_CONTROL = 0x9000
+UPLINK_KEY = 0x0043
+UPPER_WRITE, UPPER_READ, UPPER_SAVE, UPPER_APPLY = 0, 1, 2, 6
+UPPER_HEADER_SIZE, UPPER_PARAMETER_SIZE = 29, 512
+UPPER_ACK_SIZES = {UPPER_WRITE: 34, UPPER_READ: 545, UPPER_SAVE: 34, UPPER_APPLY: 32}
+LIGHT_MASK = 0x00C0
 MAX_PACKET = 1400
 # 参数名称及响应值长度。
 PARAMETERS = {
@@ -83,12 +89,23 @@ def ipv4(text):
 
 # 组装控制报文 / Build a control packet.
 def packet(command, payload, sequence):
-    require(command in (QUERY, CONFIGURE, SAVE), "invalid_command", "Command not enabled")
+    require(command in (QUERY, CONFIGURE, SAVE, UPPER_CONTROL), "invalid_command", "Command not enabled")
     require(len(payload) + 24 <= MAX_PACKET, "packet_size", "Control packet exceeds limit")
     header = struct.pack("<BBHIHBB6s", 0xAA, 0, 24 + len(payload), sequence,
                          command, 0, 0, b"\0" * 6)
     return header + struct.pack("<HI", binascii.crc_hqx(header, 0xFFFF),
                                 binascii.crc32(payload) & 0xFFFFFFFF) + payload
+
+
+def valid_upper_ack_header(body):
+    return (len(body) in UPPER_ACK_SIZES.values() and
+            body[:4] == b"\x02" * 4 and int.from_bytes(body[4:6], "little") == len(body) and
+            UPPER_ACK_SIZES.get(body[28]) == len(body))
+
+
+def upper_checksum_matches(body, single_byte_short=False):
+    excluded = 3 if single_byte_short else 2
+    return int.from_bytes(body[-2:], "little") == (sum(body[:-excluded]) & 0xFFFF)
 
 
 # 验证头部与校验码 / Validate the header and CRCs.
@@ -98,10 +115,16 @@ def unpack_packet(raw):
         "<BBHIHBB6sHI", raw)
     require((sof, version, size) == (0xAA, 0, len(raw)),
             "invalid_packet", "Invalid control header")
-    require(crc16 == binascii.crc_hqx(raw[:18], 0xFFFF) and
-            crc32 == binascii.crc32(raw[24:]) & 0xFFFFFFFF,
-            "invalid_packet", "Control checksum mismatch")
-    return seq, cmd, kind, sender, raw[24:]
+    require(crc16 == binascii.crc_hqx(raw[:18], 0xFFFF), "invalid_packet", "Control header checksum mismatch")
+    body = raw[24:]
+    if crc32 != binascii.crc32(body):
+        # 实测顶部 ACK 的 CRC32 加入最后一个字节两次，内层求和少算一个字节。
+        valid_upper = ((valid_upper_ack_header(body) and upper_checksum_matches(body, True)) or
+                       upper_error(body) is not None)
+        require((cmd, kind, sender) == (UPPER_CONTROL, 1, 1) and valid_upper and
+                crc32 == binascii.crc32(body + body[-1:]),
+                "invalid_packet", "Control payload checksum mismatch")
+    return seq, cmd, kind, sender, body
 
 
 # 编码查询 Key 列表 / Encode the query key list.
@@ -194,14 +217,15 @@ class Client:
     def __exit__(self, *_):
         self.sock.close()
 
-    def exchange(self, command, payload=b""):
+    def exchange(self, command, payload=b"", timeout_seconds=None):
         self.sequence = (self.sequence + 1) & 0xFFFF
         raw = packet(command, payload, self.sequence)
         destination = (self.connection["target_ip"], self.connection["command_port"])
         sent = self.sock.sendto(raw, destination)
         require(sent == len(raw), "send_failed", "Incomplete UDP send")
         self.transmitted += 1
-        deadline = time.monotonic() + self.connection["timeout_seconds"]
+        timeout = self.connection["timeout_seconds"] if timeout_seconds is None else timeout_seconds
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             ready, _, _ = select.select([self.sock], [], [], max(0, deadline - time.monotonic()))
             if not ready:
@@ -215,13 +239,15 @@ class Client:
                 continue
             if (seq, cmd, kind, sender) != (self.sequence, command, 1, 1):
                 continue
+            result = {"command": "0x%04X" % command, "sequence": seq}
+            if command == UPPER_CONTROL:
+                return result, body
             require(body, "invalid_reply", "ACK has no return code")
             if command == CONFIGURE:
                 require(len(body) == 3, "invalid_reply", "Invalid configuration ACK length")
             elif command == SAVE:
                 require(len(body) == 1, "invalid_reply", "Invalid Save ACK length")
-            result = {"command": "0x%04X" % command, "sequence": seq,
-                      "ret_code": body[0]}
+            result["ret_code"] = body[0]
             if command == CONFIGURE:
                 result["error_key"] = "0x%04X" % int.from_bytes(body[1:3], "little")
             return result, body
@@ -230,6 +256,109 @@ class Client:
     def query(self, keys):
         reply, body = self.exchange(QUERY, query_payload(keys))
         return parse_query(body, keys), reply
+
+
+# 上行光通信是临时开关。顶部控制帧有自己的长度及 16 位字节和校验。
+def uplink_payload(enabled):
+    return struct.pack("<HHHHB", 1, 0, UPLINK_KEY, 1, int(enabled))
+
+
+def upper_payload(method, data=b""):
+    header = struct.pack("<4sHBB4s16sB", b"\x02" * 4, UPPER_HEADER_SIZE + len(data) + 2,
+                         0, 1, bytes.fromhex("20 24 09 11"), b"\0" * 16, method)
+    body = header + data
+    return body + struct.pack("<H", sum(body) & 0xFFFF)
+
+
+def upper_error(body):
+    # 固件转发失败时可直接返回单字节状态或截短的超时文本，没有内层帧。
+    if len(body) == 1:
+        return "Upper command returned status 0x%02X" % body[0]
+    if body in (b"RECEIVE TIMEOU", b"RECEIVE TIMEOUT"):
+        return "Device reported an upper receive timeout"
+    return None
+
+
+def upper_reply(body, data_size):
+    error = upper_error(body)
+    require(error is None, "upper_command_failed", error)
+    require(len(body) == UPPER_HEADER_SIZE + data_size + 2, "invalid_reply", "Invalid upper ACK length")
+    require(valid_upper_ack_header(body), "invalid_reply", "Invalid upper ACK header")
+    require(upper_checksum_matches(body) or upper_checksum_matches(body, True),
+            "invalid_reply", "Upper ACK checksum mismatch")
+    return body[UPPER_HEADER_SIZE:-2]
+
+
+def channel_state(enables):
+    return {"channel0": bool(enables & 0x0040), "channel1": bool(enables & 0x0080)}
+
+
+def light_channels(client, desired=None):
+    steps, errors = [], []
+    before, readback = None, None
+
+    def uplink(enabled):
+        reply, _ = client.exchange(CONFIGURE, uplink_payload(enabled))
+        steps.append({"step": "open_uplink" if enabled else "close_uplink", **reply})
+        require(reply["ret_code"] == 0 and reply["error_key"] == "0x0000",
+                "device_rejected", "Device rejected the uplink switch")
+
+    def upper(method, step, data, reply_size):
+        timeout = max(10, client.connection["timeout_seconds"]) if method == UPPER_SAVE else None
+        reply, body = client.exchange(UPPER_CONTROL, upper_payload(method, data), timeout_seconds=timeout)
+        decoded = upper_reply(body, reply_size)
+        require(body[28] == method, "invalid_reply", "Unexpected upper ACK method")
+        steps.append({"step": step, **reply})
+        return decoded
+
+    def read():
+        data = upper(UPPER_READ, "read_parameter_0", b"\0\0", 2 + UPPER_PARAMETER_SIZE)
+        require(data[:2] == b"\0\0", "invalid_reply", "Unexpected upper parameter number")
+        return data[2:]
+
+    phase = "open_uplink"
+    before_open = client.transmitted
+    close_uplink = True
+    try:
+        uplink(True)
+        phase = "read_baseline" if desired is not None else "read_channels"
+        original = read()
+        enables = int.from_bytes(original[:2], "little")
+        before = channel_state(enables)
+        if desired is None:
+            readback = before
+        else:
+            # 只改第 6、7 位，回写刚读到的完整 512 字节参数。
+            requested = (enables & ~LIGHT_MASK) | (int(desired["channel0"]) << 6) | (int(desired["channel1"]) << 7)
+            phase = "write_parameter_0"
+            data = struct.pack("<HH", 0, requested) + original[2:]
+            require(upper(UPPER_WRITE, phase, data, 3) == b"\0\0\1",
+                    "device_rejected", "Upper parameter 0 write was rejected")
+            # 出光设置只修改顶部参数 0，因此只提交这一块。
+            phase = "save_parameter_0"
+            require(upper(UPPER_SAVE, phase, b"\0\0", 3) == b"\0\0\1",
+                    "device_rejected", "Upper parameter 0 Save was rejected")
+            phase = "apply_parameters"
+            require(upper(UPPER_APPLY, phase, b"", 1) == b"\1",
+                    "device_rejected", "Applying upper parameters was rejected")
+            phase = "readback"
+            readback = channel_state(int.from_bytes(read()[:2], "little"))
+            require(readback == desired, "readback_mismatch", "Readback differs from requested light switches")
+    except (ToolError, OSError) as exc:
+        code = exc.code if isinstance(exc, ToolError) else "network_error"
+        errors.append({"step": phase, "code": code, "message": str(exc)})
+        if phase == "open_uplink" and code == "device_rejected":
+            close_uplink = False
+    finally:
+        if close_uplink and client.transmitted > before_open:
+            try:
+                uplink(False)
+            except (ToolError, OSError) as exc:
+                code = exc.code if isinstance(exc, ToolError) else "network_error"
+                errors.append({"step": "close_uplink", "code": code, "message": str(exc)})
+    status = "failed" if errors else "saved_and_read_back" if desired is not None else "ok"
+    return {"status": status, "before": before, "requested": desired,
+            "readback": readback, "steps": steps, "errors": errors}, 3 if errors else 0
 
 
 # 执行设置、保存和读回 / Configure, Save and read back.
@@ -353,6 +482,10 @@ def parser():
     r.add_argument("--port", dest="receiver_port", type=int, help="Receiver UDP port; omitted means preserve")
     i = sub.add_parser("set-imu", help="Change the IMU enable value; automatically Save and verify")
     i.add_argument("state", choices=("on", "off"))
+    sub.add_parser("query-line-mode", help="Read both upper light channel switches")
+    light = sub.add_parser("set-line-mode", help="Set both light channels, Save, apply, and read back")
+    light.add_argument("--channel0", choices=("on", "off"), required=True)
+    light.add_argument("--channel1", choices=("on", "off"), required=True)
     sub.add_parser("save", help="Send a standalone Save request")
     return p
 
@@ -360,10 +493,25 @@ def parser():
 # 分发命令 / Dispatch commands.
 def run(args):
     if args.action == "list":
-        return {"status": "ok", "commands": ["query", "info", "set-receiver", "set-imu", "save"],
+        return {"status": "ok", "commands": ["query", "info", "set-receiver", "set-imu", "save",
+                                              "query-line-mode", "set-line-mode"],
                 "parameters": [{"key": "0x%04X" % k, "name": n,
                                 "writable": k in WRITABLE} for k, (n, _) in PARAMETERS.items()]}, 0
     c = connection(args)
+    if args.action in ("query-line-mode", "set-line-mode"):
+        desired = None
+        if args.action == "set-line-mode":
+            desired = {"channel0": args.channel0 == "on", "channel1": args.channel1 == "on"}
+        if args.dry_run:
+            steps = ["open_uplink", "read_parameter_0"]
+            if desired is not None:
+                steps += ["write_parameter_0", "save_parameter_0", "apply_parameters", "readback"]
+            steps.append("close_uplink")
+            return {"status": "dry_run", "network_io": False, "connection": c,
+                    "requested": desired, "steps": steps,
+                    "uplink_open_body_hex": uplink_payload(True).hex(" ")}, 0
+        with Client(c) as client:
+            return light_channels(client, desired)
     key, build_value, changes = None, None, None
     if args.action in ("query", "info"):
         keys = GROUPS["status"] if args.action == "info" else parse_keys(args.keys)

@@ -6,14 +6,14 @@
 
 ## 与另一工具的区别
 
-两种工具使用相同的29项查询和4个可写字段，每次配置一个Key。
+两种工具提供相同的 29 项通用查询和 4 个通用可写字段。单双线切换通过独立命令完成。
 
 | 项目 | C++ 工具 | Python 工具 |
 |---|---|---|
 | 目录 | `tool/skylandx_control_cpp` | `tool/skylandx_control_python` |
 | 依赖 | C++17、CMake、yaml-cpp | Python 3.8+ 标准库 |
 | 配置方式 | YAML命令名与参数 | JSON连接配置、命令行参数 |
-| 设置流程 | 分别调用配置、Save和查询 | 自动查询、配置、Save、读回比较 |
+| 通用参数设置流程 | 分别调用配置、Save 和查询 | 自动查询、配置、Save、读回比较 |
 | 结果校验 | ACK及查询字段校验 | ACK校验及设置前后值、设备身份核对 |
 | 接收地址 | IP与端口同时填写，末两字节为0 | IP或端口可单独填写，其余字节沿用原值 |
 
@@ -70,9 +70,27 @@ bash tool/skylandx_control_python/run.sh info
 | `set-receiver imu` | 设置 IMU 接收地址 | `0x0100` / `0x0007` |
 | `set-imu on/off` | 设置 IMU 使能，1 为开启、0 为关闭 | `0x0100` / `0x001C` |
 | `save` | 保存配置 | `0x0210` |
+| `query-line-mode` | 读取两个出光通道 | 顶部参数 0 |
+| `set-line-mode` | 设置两个通道，保存、执行并读回 | 顶部参数 0 |
 | `list` | 列出命令、参数及读写属性 | 离线操作 |
 
 工具包含 29 个查询字段和 4 个可写字段。Key `0x0004` 表示雷达 IP、掩码和网关，读写属性为只读；Key `0x0005/6/7` 表示数据接收端地址。
+
+## 单双线切换
+
+在连接配置中填写主机和雷达 IP。出光命令使用本机 UDP 56101，可在子命令前传入 `--local-port 56101`，或在连接配置中设置端口。查询会暂时开启上行光通信，读取两个开关后关闭。设置时两路都用 `on` 或 `off` 明确填写。单线只开启一个通道，双线开启两个通道。
+
+```sh
+bash tool/skylandx_control_python/run.sh --local-port 56101 query-line-mode
+bash tool/skylandx_control_python/run.sh --local-port 56101 --dry-run set-line-mode --channel0 off --channel1 on
+bash tool/skylandx_control_python/run.sh --local-port 56101 set-line-mode --channel0 off --channel1 on
+```
+
+工具只修改顶部参数 0 的 bit 6 和 bit 7，写入并保存第 0 块，执行后读回并关闭上行光通信。Save 的超时下限为 10 秒。JSON 提供 `before`、`requested` 和 `readback`，读回匹配且通信关闭后才报告 `saved_and_read_back`。若失败，工具会标明失败步骤，并在通信可能已经开启时尝试关闭。
+
+做临时写入测试前，先查询并记录两路基线。测试结束后，用 `set-line-mode` 传回两个原值，再核对 `readback`。读回确认配置值，实际出光和点云效果以设备观察为准。
+
+顶部参数 ACK 同时校验外层 CRC 和内层字节和，兼容实测固件在外层重复计入末字节、内层少计一字节的方式。无内层帧的短错误应答通过外层 CRC 校验后报告失败。
 
 ## 查询参数
 
@@ -147,6 +165,8 @@ python3 -B -m unittest discover -s tool/skylandx_control_python/tests -v
 | `set-receiver` | `stream; --ip IPv4; --port 1..65535` | stream: state / pointcloud / imu; --ip or --port required |
 | `set-imu` | `state` | on / off (required) |
 | `save` | `—` | — |
+| `query-line-mode` | `—` | — |
+| `set-line-mode` | `--channel0`、`--channel1` | 两个通道都必填，各用 `on/off` |
 | `list` | `—` | — |
 
 ### 全部查询字段

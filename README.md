@@ -137,14 +137,14 @@ When `target_lidar_ip` is blank, the tool discovers a LiDAR and writes its curre
 
 ### Choosing a control tool
 
-Both tools provide the same 29 query keys and four writable fields, with one key per configuration request.
+Both tools provide the same 29 general query keys and four general writable fields, plus dedicated commands for single and dual line operation.
 
 | Item | C++ tool | Python tool |
 |---|---|---|
 | Directory | `tool/skylandx_control_cpp` | `tool/skylandx_control_python` |
 | Dependencies | C++17, CMake, yaml-cpp | Python 3.8+ standard library |
 | Configuration | Named YAML commands and parameters | JSON connection settings and CLI arguments |
-| Write workflow | Invoke configuration, Save and query separately | Automatic query, configure, Save and readback comparison |
+| General parameter writes | Invoke configuration, Save and query separately | Automatic query, configure, Save and readback comparison |
 | Result checks | ACK and query-field validation | ACK, value readback and device identity validation |
 | Receiver values | Supply IP and port; final two bytes are 0 | Change IP or port individually; preserve other bytes |
 
@@ -167,6 +167,8 @@ bash tool/skylandx_control_python/run.sh list
 bash tool/skylandx_control_python/run.sh query
 bash tool/skylandx_control_python/run.sh --dry-run set-imu off
 ```
+
+The two light channels determine single or dual line operation. C++ provides `query_line_mode`, `set_single_line_0`, `set_single_line_1` and `set_dual_line`. Python provides `query-line-mode` and `set-line-mode`. Both tools read back the configuration after saving and applying it.
 
 Set the host interface and device IP in the corresponding config.yaml or config.json. Receiver addresses describe data destinations; device IP is read only. See tool READMEs for arguments, sequencing and return codes.
 
@@ -479,7 +481,7 @@ skylandx_ros_driver/
 
 ## 8. Dataset & Benchmark
 
-We provide a dataset, and a benchmark that compares LiDAR-inertial SLAM algorithms with the Livox MID-360 on the same scenes (sequences `01` and `02`: MID-360; sequences `03` and `04`: SKYLANDX C01).
+We provide a dataset and a benchmark for LiDAR-inertial SLAM on matched scenes. SkylandX C01 recorded sequences `03` and `04`. See the benchmark for the full experimental setup.
 
 - Dataset: <https://drive.google.com/drive/folders/1mxZHNM4_NCcRS3kTVd6HRsK5EZY6UiQu?usp=sharing>
 - Benchmark repository: <https://github.com/jimaoo0222/slam_benchmark_v02>
