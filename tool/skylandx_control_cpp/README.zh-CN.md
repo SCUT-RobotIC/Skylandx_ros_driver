@@ -6,14 +6,14 @@
 
 ## 与另一工具的区别
 
-两种工具使用相同的29项查询和4个可写字段，每次配置一个Key。
+两种工具提供相同的 29 项通用查询和 4 个通用可写字段。单双线切换通过独立命令完成。
 
 | 项目 | C++ 工具 | Python 工具 |
 |---|---|---|
 | 目录 | `tool/skylandx_control_cpp` | `tool/skylandx_control_python` |
 | 依赖 | C++17、CMake、yaml-cpp | Python 3.8+ 标准库 |
 | 配置方式 | YAML命令名与参数 | JSON连接配置、命令行参数 |
-| 设置流程 | 分别调用配置、Save和查询 | 自动查询、配置、Save、读回比较 |
+| 通用参数设置流程 | 分别调用配置、Save 和查询 | 自动查询、配置、Save、读回比较 |
 | 结果校验 | ACK及查询字段校验 | ACK校验及设置前后值、设备身份核对 |
 | 接收地址 | IP与端口同时填写，末两字节为0 | IP或端口可单独填写，其余字节沿用原值 |
 
@@ -47,8 +47,28 @@ bash tool/skylandx_control_cpp/run.sh --list-parameters
 | `imu_off` | `set_imu_send` | `enabled: false`，编码0 |
 | `set_parameters` | `set_parameters` | `parameters`包含下表一个可写字段 |
 | `save` | `save` | 空请求体 |
+| `query_line_mode` | `query_line_mode` | 读取两个出光通道 |
+| `set_single_line_0` | `set_line_mode` | `channel0: true`，`channel1: false` |
+| `set_single_line_1` | `set_line_mode` | `channel0: false`，`channel1: true` |
+| `set_dual_line` | `set_line_mode` | `channel0: true`，`channel1: true` |
 
 查询命令使用 `0x0101`；配置命令使用 `0x0100`；保存命令使用 `0x0210`。`query.keys` 接受 `all/control/status` 或参数名/数值Key列表。接收地址编码为IPv4四字节、主机端口u16、末尾两字节0。修改接收端地址不改变雷达自身IP。
+
+### 单双线切换
+
+在 YAML 中填写主机和雷达 IP。出光命令默认绑定本机 UDP 56101，可在命令内用 `local_port` 覆盖。查询会暂时开启上行光通信，读取两个开关后关闭。设置须明确填写 `channel0` 和 `channel1`。单线只开启一个通道，双线开启两个通道。
+
+```sh
+bash tool/skylandx_control_cpp/run.sh --command query_line_mode
+bash tool/skylandx_control_cpp/run.sh --command set_single_line_1 --dry-run
+bash tool/skylandx_control_cpp/run.sh --command set_single_line_1
+```
+
+工具读取顶部参数 0，仅修改 bit 6 和 bit 7，再写入并保存第 0 块，执行后读回并关闭上行光通信。Save 的超时下限为 10 秒。两个开关读回匹配且通信已关闭时报告 `saved_and_read_back`。若失败，工具会标明失败步骤，并在通信可能已经开启时尝试关闭。
+
+做临时写入测试前，先查询并记录两路基线。测试结束后用对应的设置命令恢复基线，并核对 `readback`。如果基线为两路关闭，可定义两个值均为 `false` 的 `set_line_mode` 命令。读回确认配置值，实际出光和点云效果以设备观察为准。
+
+顶部参数 ACK 同时校验外层 CRC 和内层字节和，兼容实测固件在外层重复计入末字节、内层少计一字节的方式。无内层帧的短错误应答通过外层 CRC 校验后报告失败。
 
 ### 可写字段
 

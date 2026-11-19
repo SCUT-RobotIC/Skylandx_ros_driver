@@ -6,8 +6,7 @@ connection:
   local_port: 56001 # 1..65535，主机端口 / host port
   timeout_ms: 1500 # 1..60000 ms
 
-# type: query | set_network | set_parameters | set_imu_send | save
-# 每次选择一条命令；设置后执行 save 和查询 / Configure, then Save and query.
+# 每次选择一条命令。普通参数设置后执行 save 和查询，出光通道由工具自动保存并读回。
 commands:
   query_network:
     type: query # 0x0101
@@ -48,3 +47,19 @@ commands:
       imu_send: true # false=0 | true=1；接收端字段使用 {ip: IPv4, host_port: 1..65535}
   save:
     type: save # 0x0210，空请求体 / empty body
+
+  # 顶部出光通道。默认绑定 56101，可在每条命令中用 local_port 覆盖。
+  query_line_mode:
+    type: query_line_mode # 通过上行光通信读取两个开关 / Read both light switches
+  set_single_line_0:
+    type: set_line_mode
+    channel0: true  # bit 6：通道 0 出光 / channel 0 emits
+    channel1: false # bit 7：通道 1 关闭 / channel 1 off
+  set_single_line_1:
+    type: set_line_mode
+    channel0: false
+    channel1: true
+  set_dual_line:
+    type: set_line_mode
+    channel0: true
+    channel1: true

@@ -137,14 +137,14 @@ HOST_IP=192.168.100.150 bash tool/set_skylandx_lidar_ip/run.sh
 
 ### 控制工具选择
 
-两种工具使用相同的29项查询和4个可写字段，每次配置一个Key。
+两种工具提供相同的 29 项通用查询和 4 个通用可写字段，并支持独立的单双线切换命令。
 
 | 项目 | C++ 工具 | Python 工具 |
 |---|---|---|
 | 目录 | `tool/skylandx_control_cpp` | `tool/skylandx_control_python` |
 | 依赖 | C++17、CMake、yaml-cpp | Python 3.8+ 标准库 |
 | 配置方式 | YAML命令名与参数 | JSON连接配置、命令行参数 |
-| 设置流程 | 分别调用配置、Save和查询 | 自动查询、配置、Save、读回比较 |
+| 通用参数设置流程 | 分别调用配置、Save 和查询 | 自动查询、配置、Save、读回比较 |
 | 结果校验 | ACK及查询字段校验 | ACK校验及设置前后值、设备身份核对 |
 | 接收地址 | IP与端口同时填写，末两字节为0 | IP或端口可单独填写，其余字节沿用原值 |
 
@@ -167,6 +167,8 @@ bash tool/skylandx_control_python/run.sh list
 bash tool/skylandx_control_python/run.sh query
 bash tool/skylandx_control_python/run.sh --dry-run set-imu off
 ```
+
+单双线模式由两个出光通道开关决定。C++ 工具提供 `query_line_mode`、`set_single_line_0`、`set_single_line_1` 和 `set_dual_line`。Python 工具提供 `query-line-mode` 和 `set-line-mode`。两个工具都会在保存和执行后读回核对。
 
 在相应工具的config.yaml或config.json中填写主机网卡IP和雷达IP。接收地址描述数据接收端，雷达自身IP为只读字段。各命令、组合顺序和返回码见工具README。
 
@@ -476,7 +478,7 @@ skylandx_ros_driver/
 
 ## 8. 数据集与 Benchmark
 
-我们提供了一个数据集，以及与 Livox MID-360 同场景对比 LiDAR-惯性 SLAM 算法的 benchmark（序列 `01`、`02` 由 MID-360 录制，`03`、`04` 由 SKYLANDX C01 录制）。
+我们提供数据集及同场景 LiDAR 惯性 SLAM benchmark。序列 `03`、`04` 由 SkylandX C01 录制，完整实验说明见 benchmark。
 
 - 数据集：<https://drive.google.com/drive/folders/1mxZHNM4_NCcRS3kTVd6HRsK5EZY6UiQu?usp=sharing>
 - Benchmark 仓库：<https://github.com/jimaoo0222/slam_benchmark_v02>
