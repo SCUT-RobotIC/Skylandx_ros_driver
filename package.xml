@@ -3,7 +3,7 @@
 <package format="3">
   <name>skylandx_ros_driver</name>
   <version>1.0.0</version>
-  <description>ROS 2 driver for SkylandX C01 and D03 LiDARs</description>
+  <description>ROS 2 driver for RoboLidar V65 and V90 LiDARs</description>
   <maintainer email="147704638+GZ89mid@users.noreply.github.com">SCUT-RobotIC</maintainer>
   <license>MIT</license>
   <author email="1709185482@qq.com">Yingjie Huang</author>
