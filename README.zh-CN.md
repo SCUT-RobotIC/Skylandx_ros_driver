@@ -1,12 +1,14 @@
-# SkylandX 雷达 ROS1 / ROS2 驱动
+# RoboLidar V65 / V90 ROS 1 / ROS 2 驱动
 
 [English](README.md) | [**简体中文**](README.zh-CN.md)
 
-SkylandX C01 / D03 驱动是面向 SkylandX C01 与 D03 固态激光雷达的轻量级驱动包，**同时提供 ROS 1 (Noetic) 与 ROS 2 (Foxy / Humble / Jazzy) 两个版本**。两款雷达共用同一套 UDP 协议与数据包格式，同一份驱动无需型号选择参数即可直接使用。驱动直接实现 UDP 协议，不依赖任何厂商 SDK，点云与 IMU 数据均以标准 ROS 消息发布。
+开发参考：[通信协议（按实现整理）](docs/communication-protocol.zh-CN.md) · [18 笔提交审查](docs/change-review.zh-CN.md)
+
+本驱动适用于 RoboLidar V65 和 RoboLidar V90 固态激光雷达，**同时提供 ROS 1 (Noetic) 与 ROS 2 (Foxy / Humble / Jazzy) 两个版本**。两款雷达共用同一套 UDP 协议与数据包格式，同一份驱动无需型号选择参数即可直接使用。驱动直接实现 UDP 协议，不依赖任何厂商 SDK，点云与 IMU 数据均以标准 ROS 消息发布。
 
   **特性:**
 
-  * 一份驱动同时支持 C01 与 D03,无需按型号编译或配置。
+  * 一份驱动同时支持 RoboLidar V65 和 V90，无需按型号编译或配置。
   * 不依赖雷达 SDK,直接实现 UDP 通信。
   * 自动识别雷达 IP,只需配置主机 IP。
   * 支持多雷达,可选在话题名后附加雷达 IP 后缀。
@@ -19,8 +21,8 @@ SkylandX C01 / D03 驱动是面向 SkylandX C01 与 D03 固态激光雷达的轻
 
 | 型号 | 视场角(水平 × 垂直) | 测距 | 点频(双线 / 单线) | 帧率 | 尺寸 | 重量 |
 | ---- | -------------------- | ---- | ------------------ | ---- | ---- | ---- |
-| C01 | 360° × 65°(−20°…+45°) | 40 m @10% / 70 m @80% | 216,000 / 108,000 pts/s | 最高 30 Hz | 73 × 73.75 × 77.8 mm | 420 g |
-| D03 | 360° × 90°(−42°…+48°) | 40 m @10% / 70 m @80% | 300,000 / 150,000 pts/s | 典型 10 Hz,最高 30 Hz | 80 × 80 × 89 mm | 420 g |
+| RoboLidar V65 | 360° × 65°(−20°…+45°) | 40 m @10% / 70 m @80% | 216,000 / 108,000 pts/s | 最高 30 Hz | 73 × 73.75 × 77.8 mm | 420 g |
+| RoboLidar V90 | 360° × 90°(−42°…+48°) | 40 m @10% / 70 m @80% | 300,000 / 150,000 pts/s | 典型 10 Hz,最高 30 Hz | 80 × 80 × 89 mm | 420 g |
 
 两款雷达均采用 905 nm Class 1 激光、200 Hz IMU(3 轴加速度 + 3 轴角速度)、UDP 接口、IP67 防护、100 klux 抗强光、12–30 V DC 供电,最大功率 15 W,均为非重复扫描。
 
@@ -265,7 +267,7 @@ rosrun skylandx_ros_driver skylandx_ros_driver_node _host_ip:=192.168.100.150 _l
 
 ## 4. 发布的话题
 
-> 驱动的对外接口与雷达型号无关：话题、节点名统一使用 `skylandx` 命名空间，不含 `C01` / `D03` 等型号字样；本驱动不提供 service。
+> 驱动的对外接口与雷达型号无关：话题、节点名统一使用 `skylandx` 命名空间，不含型号字样；本驱动不提供 service。
 
 | 话题               | 类型                       | 频率     | 说明                                      |
 | ------------------ | -------------------------- | -------- | ----------------------------------------- |
@@ -290,8 +292,8 @@ float64 timestamp  # 点时间戳,单位:s
 
   IMU 模块未安装在激光测距中心位置,偏移随型号不同:
 
-  * C01:**x: 18.90 mm,y: 24.64 mm,z: -53.5 mm**(参考值)。
-  * D03:请以 D03 手册或出厂标定为准。
+  * RoboLidar V65：**x: 18.90 mm, y: 24.64 mm, z: -53.5 mm**（参考值）。
+  * RoboLidar V90：请以该型号手册或出厂标定为准。
 
   在需要 IMU 与激光严格对齐的场景中,请务必在系统中补偿该偏移。
 
@@ -478,7 +480,7 @@ skylandx_ros_driver/
 
 ## 8. 数据集与 Benchmark
 
-我们提供数据集及同场景 LiDAR 惯性 SLAM benchmark。序列 `03`、`04` 由 SkylandX C01 录制，完整实验说明见 benchmark。
+我们提供数据集及同场景 LiDAR 惯性 SLAM benchmark。序列 `03`、`04` 由 RoboLidar V65 录制，完整实验说明见 benchmark。
 
 - 数据集：<https://drive.google.com/drive/folders/1mxZHNM4_NCcRS3kTVd6HRsK5EZY6UiQu?usp=sharing>
 - Benchmark 仓库：<https://github.com/jimaoo0222/slam_benchmark_v02>
