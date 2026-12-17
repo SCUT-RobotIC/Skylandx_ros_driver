@@ -1,12 +1,12 @@
-# SkylandX LiDAR ROS 1 / ROS 2 Driver
+# RoboLidar V65 / V90 ROS 1 / ROS 2 Driver
 
 [**English**](README.md) | [简体中文](README.zh-CN.md)
 
-SkylandX C01 / D03 Driver is a lightweight driver package for the SkylandX C01 and D03 solid-state LiDARs, **supporting both ROS 1 (Noetic) and ROS 2 (Foxy / Humble / Jazzy)**. Both models share the same UDP protocol and packet format, so a single driver binary works with either model without a model-selection parameter. The UDP protocol is implemented directly, so no vendor SDK is required, and point clouds / IMU data are published as standard ROS messages.
+This lightweight driver for the RoboLidar V65 and RoboLidar V90 solid-state LiDARs **supports both ROS 1 (Noetic) and ROS 2 (Foxy / Humble / Jazzy)**. Both models share the same UDP protocol and packet format, so a single driver binary works with either model without a model-selection parameter. The UDP protocol is implemented directly, so no vendor SDK is required, and point clouds / IMU data are published as standard ROS messages.
 
   **Features :**
 
-  * One driver for both C01 and D03. No model-specific build or parameter is required.
+  * One driver for both RoboLidar V65 and V90. No model-specific build or parameter is required.
   * No vendor SDK. UDP communication is implemented directly.
   * Automatic LiDAR IP detection. Only the host IP needs to be configured.
   * Multi-LiDAR support. An optional LiDAR IP suffix distinguishes topic names.
@@ -19,8 +19,8 @@ SkylandX C01 / D03 Driver is a lightweight driver package for the SkylandX C01 a
 
 | Model | FOV (H × V) | Range | Point rate (dual / single) | Frame rate | Size | Weight |
 | ----- | ----------- | ----- | -------------------------- | ---------- | ---- | ------ |
-| C01 | 360° × 65° (−20°…+45°) | 40 m @10% / 70 m @80% | 216,000 / 108,000 pts/s | up to 30 Hz | 73 × 73.75 × 77.8 mm | 420 g |
-| D03 | 360° × 90° (−42°…+48°) | 40 m @10% / 70 m @80% | 300,000 / 150,000 pts/s | 10 Hz typical, up to 30 Hz | 80 × 80 × 89 mm | 420 g |
+| RoboLidar V65 | 360° × 65° (−20°…+45°) | 40 m @10% / 70 m @80% | 216,000 / 108,000 pts/s | up to 30 Hz | 73 × 73.75 × 77.8 mm | 420 g |
+| RoboLidar V90 | 360° × 90° (−42°…+48°) | 40 m @10% / 70 m @80% | 300,000 / 150,000 pts/s | 10 Hz typical, up to 30 Hz | 80 × 80 × 89 mm | 420 g |
 
 Both models use a 905 nm Class 1 laser, a 200 Hz IMU (3-axis accelerometer + 3-axis gyroscope), a UDP interface, IP67 protection, 100 klux ambient-light immunity, 12–30 V DC input and 15 W maximum power. Both use non-repetitive scanning.
 
@@ -264,7 +264,7 @@ Parameter names are identical to the ROS 2 version (see 5.1). The only differenc
 
 ## 4. Published topics
 
-> The public interface is model-agnostic: topics and node names always use the `skylandx` namespace and never contain `C01` / `D03`. The driver provides no services.
+> The public interface is model-agnostic: topics and node names use the `skylandx` namespace without a model identifier. The driver provides no services.
 
 | Topic              | Type                          | Rate     | Description                                        |
 | ------------------ | ----------------------------- | -------- | -------------------------------------------------- |
@@ -289,8 +289,8 @@ float64 timestamp  # Timestamp of the point, unit: s
 
   The IMU module is not mounted at the LiDAR ranging center. The offset is model-specific:
 
-  * C01: **x: 18.90 mm, y: 24.64 mm, z: -53.5 mm** (reference value).
-  * D03: refer to the D03 manual or factory calibration.
+  * RoboLidar V65: **x: 18.90 mm, y: 24.64 mm, z: -53.5 mm** (reference value).
+  * RoboLidar V90: refer to the model's manual or factory calibration.
 
   Compensate this offset in your system when strict IMU-LiDAR alignment is required.
 
@@ -481,7 +481,7 @@ skylandx_ros_driver/
 
 ## 8. Dataset & Benchmark
 
-We provide a dataset and a benchmark for LiDAR-inertial SLAM on matched scenes. SkylandX C01 recorded sequences `03` and `04`. See the benchmark for the full experimental setup.
+We provide a dataset and a benchmark for LiDAR-inertial SLAM on matched scenes. Sequences `03` and `04` were recorded with a RoboLidar V65. See the benchmark for the full experimental setup.
 
 - Dataset: <https://drive.google.com/drive/folders/1mxZHNM4_NCcRS3kTVd6HRsK5EZY6UiQu?usp=sharing>
 - Benchmark repository: <https://github.com/jimaoo0222/slam_benchmark_v02>

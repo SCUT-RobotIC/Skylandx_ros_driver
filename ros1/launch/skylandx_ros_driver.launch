@@ -1,5 +1,5 @@
 <launch>
-  <!-- SkylandX C01/D03 LiDAR driver (ROS 1 Noetic) -->
+  <!-- RoboLidar V65 / V90 driver (ROS 1 Noetic) -->
   <arg name="host_ip" default="192.168.100.150"/>
   <arg name="lidar_topic" default="/skylandx/lidar"/>
   <arg name="imu_topic" default="/skylandx/imu"/>
