@@ -2,8 +2,6 @@
 
 [English](README.md) | [**简体中文**](README.zh-CN.md)
 
-开发参考：[通信协议（按实现整理）](docs/communication-protocol.zh-CN.md) · [18 笔提交审查](docs/change-review.zh-CN.md)
-
 本驱动适用于 RoboLidar V65 和 RoboLidar V90 固态激光雷达，**同时提供 ROS 1 (Noetic) 与 ROS 2 (Foxy / Humble / Jazzy) 两个版本**。两款雷达共用同一套 UDP 协议与数据包格式，同一份驱动无需型号选择参数即可直接使用。驱动直接实现 UDP 协议，不依赖任何厂商 SDK，点云与 IMU 数据均以标准 ROS 消息发布。
 
   **特性:**

@@ -5,7 +5,6 @@
   <description>ROS 1 driver for RoboLidar V65 and V90 LiDARs</description>
   <maintainer email="147704638+GZ89mid@users.noreply.github.com">SCUT-RobotIC</maintainer>
   <license>MIT</license>
-  <author email="1709185482@qq.com">Yingjie Huang</author>
 
   <buildtool_depend>catkin</buildtool_depend>
 

@@ -6,7 +6,6 @@
   <description>ROS 2 driver for RoboLidar V65 and V90 LiDARs</description>
   <maintainer email="147704638+GZ89mid@users.noreply.github.com">SCUT-RobotIC</maintainer>
   <license>MIT</license>
-  <author email="1709185482@qq.com">Yingjie Huang</author>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
@@ -15,6 +14,7 @@
   <depend>rclcpp_components</depend>
   <depend>rclpy</depend>
   <depend>sensor_msgs</depend>
+  <depend>ament_cmake_auto</depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
